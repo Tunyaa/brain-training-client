@@ -88,6 +88,7 @@ class Home extends StatelessWidget {
   const Home(
     this.level,
     this.mode,
+    this.display,
     this.draft,
     this.finished,
     this.history,
@@ -97,6 +98,7 @@ class Home extends StatelessWidget {
     super.key,
   });
   final Level level;
+  final DisplayMode display;
   final AnswerMode mode;
   final Attempt? draft;
   final bool finished;
@@ -106,6 +108,7 @@ class Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = draft;
+    final compact = MediaQuery.sizeOf(context).height < 650;
     final active = a?.level ?? level;
     final best = recordFor(history, active);
     return ListView(
@@ -124,7 +127,7 @@ class Home extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 32),
+        SizedBox(height: compact ? 8 : 32),
         Text(
           a != null
               ? 'ПАУЗА'
@@ -134,7 +137,7 @@ class Home extends StatelessWidget {
           style: type(13, muted),
         ),
         small,
-        Text('100 примеров', style: type(36)),
+        Text('100 примеров', style: type(compact ? 28 : 36)),
         gap,
         panel([
           Row(
@@ -154,20 +157,34 @@ class Home extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: compact ? 8 : 24),
           if (a == null) ...[
-            Text('По одному примеру', style: type(17)),
+            Text(
+              display == DisplayMode.single
+                  ? 'По одному примеру'
+                  : 'Список примеров',
+              style: type(17),
+            ),
             Text(mode.label, style: type(16, muted, FontWeight.w400)),
           ] else ...[
-            Text(a.mode.label, style: type(16, muted)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${a.mode.label} · ${display.label}',
+                style: type(15, muted),
+              ),
+            ),
             Text(
               '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
             ),
             line('Прошло со штрафами', clock(a.total)),
           ],
-          gap,
-          line('Личный рекорд', best == null ? '—' : clock(best)),
+          if (!compact || a == null) ...[
+            gap,
+            line('Личный рекорд', best == null ? '—' : clock(best)),
+          ],
         ], color: mint),
         gap,
         button(a == null ? 'Начать' : 'Продолжить', start),
@@ -191,6 +208,8 @@ class Settings extends StatelessWidget {
   const Settings(
     this.level,
     this.mode,
+    this.display,
+    this.changeDisplay,
     this.changeMode,
     this.paused,
     this.select,
@@ -199,6 +218,8 @@ class Settings extends StatelessWidget {
   });
   final AnswerMode mode;
   final ValueChanged<AnswerMode> changeMode;
+  final DisplayMode display;
+  final ValueChanged<DisplayMode> changeDisplay;
   final Level level;
   final bool paused;
   final ValueChanged<Level> select;
@@ -211,7 +232,7 @@ class Settings extends StatelessWidget {
       gap,
       if (paused)
         Text(
-          'Изменения вступят в силу со следующей сотни.',
+          'Вид задания изменится при продолжении. Способ ответа и уровень — со следующей сотни.',
           style: type(16, muted),
         ),
       Text('Способ ответа', style: type(18)),
@@ -231,6 +252,24 @@ class Settings extends StatelessWidget {
           onTap: () => changeMode(m),
         ),
       ],
+      gap,
+      Text('Вид задания', style: type(18)),
+      small,
+      Row(
+        children: [
+          for (final d in DisplayMode.values)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: button(
+                  d.label,
+                  () => changeDisplay(d),
+                  light: display != d,
+                ),
+              ),
+            ),
+        ],
+      ),
       gap,
       Text('Сложность', style: type(18)),
       for (final l in Level.values) ...[
@@ -255,7 +294,15 @@ class Settings extends StatelessWidget {
 }
 
 class Play extends StatelessWidget {
-  const Play(this.a, this.mistake, this.input, this.pause, {super.key});
+  const Play(
+    this.a,
+    this.mistake,
+    this.input,
+    this.pause,
+    this.display, {
+    super.key,
+  });
+  final DisplayMode display;
   final Attempt a;
   final String? mistake;
   final ValueChanged<String> input;
@@ -324,14 +371,20 @@ class Play extends StatelessWidget {
           minHeight: 6,
           borderRadius: BorderRadius.circular(5),
         ),
-        Expanded(
-          flex: 4,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(a.current.expression.text, style: type(46)),
+        if (display == DisplayMode.list)
+          Expanded(
+            flex: a.mode == AnswerMode.keyboard ? 10 : 9,
+            child: TaskList(a, a.answers.length, key: ValueKey(a.correcting)),
+          )
+        else
+          Expanded(
+            flex: 4,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(a.current.expression.text, style: type(46)),
+            ),
           ),
-        ),
-        if (a.mode == AnswerMode.keyboard)
+        if (a.mode == AnswerMode.keyboard && display == DisplayMode.single)
           Expanded(
             flex: 3,
             child: Container(
@@ -417,6 +470,148 @@ class Play extends StatelessWidget {
       ],
     ),
   );
+}
+
+// Snapshot the active position separately: Attempt is mutated in place.
+class TaskList extends StatefulWidget {
+  const TaskList(this.attempt, this.submitted, {super.key});
+  final Attempt attempt;
+  final int submitted;
+
+  @override
+  State<TaskList> createState() => _TaskListState();
+}
+
+class _TaskListState extends State<TaskList> {
+  static const height = 48.0;
+  int get active => widget.attempt.correcting ? 0 : widget.submitted;
+  late final controller = ScrollController(
+    keepScrollOffset: false,
+    initialScrollOffset: active > 0 ? (active - 1) * height : 0,
+  );
+  String lastInput = '';
+
+  @override
+  void didUpdateWidget(TaskList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.submitted != oldWidget.submitted ||
+        lastInput != widget.attempt.input) {
+      lastInput = widget.attempt.input;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !controller.hasClients) return;
+        final position = controller.position;
+        final top = active * height;
+        final bottom = top + height;
+        if (top < position.pixels ||
+            bottom > position.pixels + position.viewportDimension) {
+          final offset = position.viewportDimension >= height * 2
+              ? top - height
+              : top;
+          controller.jumpTo(
+            offset.clamp(0.0, position.maxScrollExtent).toDouble(),
+          );
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.attempt;
+    final retry = a.correcting;
+    // Keep each frame consistent even if a scroll request coincides with a submit.
+    final indices = retry ? List<int>.of(a.queue) : null;
+    final current = active;
+    return Scrollbar(
+      controller: controller,
+      child: ListView.builder(
+        controller: controller,
+        padding: EdgeInsets.zero,
+        itemExtent: height,
+        itemCount: indices?.length ?? a.tasks.length,
+        itemBuilder: (_, row) {
+          final task = a.tasks[indices?[row] ?? row];
+          final selected = row == current;
+          final past = !retry && row < current;
+          final wrong = past && a.answers[row] != task.expression.answer;
+          final color = selected
+              ? Colors.white
+              : wrong
+              ? red
+              : past
+              ? muted
+              : ink;
+          final value = past
+              ? a.answers[row].toString()
+              : selected && a.input.isNotEmpty
+              ? a.input
+              : selected
+              ? '?'
+              : '';
+          return Semantics(
+            key: ValueKey('row-${task.number}'),
+            selected: selected,
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: selected
+                    ? pine
+                    : wrong
+                    ? const Color(0xffffdfda)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 38,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('№${task.number}', style: type(13, color)),
+                    ),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(task.expression.text, style: type(21, color)),
+                    ),
+                  ),
+                  if (past)
+                    Icon(
+                      wrong ? Icons.close_rounded : Icons.check_rounded,
+                      size: 16,
+                      color: color,
+                    )
+                  else
+                    Text(' = ', style: type(17, color)),
+                  SizedBox(
+                    width: 70,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        value.replaceFirst('-', '−'),
+                        style: type(21, color),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class History extends StatelessWidget {

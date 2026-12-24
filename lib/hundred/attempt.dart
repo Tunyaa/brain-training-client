@@ -1,6 +1,14 @@
 import 'dart:math';
 import 'generator.dart';
 
+enum DisplayMode {
+  single('По одному'),
+  list('Списком');
+
+  const DisplayMode(this.label);
+  final String label;
+}
+
 enum AnswerMode {
   keyboard('Цифровая клавиатура'),
   choice('Выбор из трёх');

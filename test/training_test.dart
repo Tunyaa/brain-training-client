@@ -7,6 +7,7 @@ import 'package:brain_training/hundred/generator.dart';
 import 'package:brain_training/main.dart';
 import 'package:brain_training/storage.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show ValueKey, Semantics;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -33,6 +34,7 @@ class Memory implements Storage {
     Attempt? attempt, {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
+    DisplayMode display = DisplayMode.single,
   }) async {
     saved = result;
   }
@@ -41,6 +43,93 @@ class Memory implements Storage {
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  testWidgets('Список: переход 60 → 61, прокрутка, пауза и ввод', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final a = hundred();
+    for (var i = 0; i < 59; i++) {
+      answer(a, 0);
+    }
+    await t.pumpWidget(Training(Memory(), Level.one, a, []));
+    await t.tap(find.text('Настроить'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Списком'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Назад'));
+    await t.pumpAndSettle();
+    Future<void> resume() async {
+      await t.tap(find.text('Продолжить'));
+      await t.pump();
+      expect(find.text('7 − 7'), findsNothing);
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+    }
+
+    Finder row(int n) => find.byKey(ValueKey('row-$n'));
+    await resume();
+    expect(t.widget<Semantics>(row(60)).properties.selected, isTrue);
+    await t.tap(row(63));
+    expect(a.current.number, 60);
+    await t.drag(row(60), const Offset(0, -340));
+    await t.pump(const Duration(seconds: 1));
+    await t.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.pump();
+    expect(row(61).hitTestable(), findsOneWidget);
+    expect(a.errors, 1);
+    expect(a.current.number, 61);
+    await t.tap(find.text('−'));
+    await t.pump();
+    await t.tap(find.byTooltip('Пауза'));
+    await t.pumpAndSettle();
+    await resume();
+    expect(
+      find.descendant(of: row(61), matching: find.text('−')),
+      findsOneWidget,
+    );
+    await t.tap(find.byTooltip('Пауза'));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Выбор в списке: после № 100 остаются только ошибки', (t) async {
+    final a = Attempt(
+      Level.one,
+      DateTime.now(),
+      false,
+      hundred().tasks,
+      mode: AnswerMode.choice,
+    );
+    for (var n = 1; n <= 99; n++) {
+      answer(a, n == 8 ? 1 : 0);
+    }
+    final mem = Memory();
+    await t.pumpWidget(
+      Training(mem, Level.one, a, [], display: DisplayMode.list),
+    );
+    await t.tap(find.text('Продолжить'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.text('№100').hitTestable(), findsOneWidget);
+    final wrong = a.options.firstWhere((n) => n != 0);
+    await t.tap(find.text('$wrong').last);
+    await t.pump();
+    expect(find.text('№8'), findsOneWidget);
+    expect(find.text('№100'), findsOneWidget);
+    expect(find.text('№99'), findsNothing);
+    expect(find.text('7 − 7'), findsNWidgets(2));
+    await t.tap(find.text('0').last);
+    await t.pump();
+    expect(a.current.number, 100);
+    await t.tap(find.text('0').last);
+    await t.pumpAndSettle();
+    expect(mem.saved!['accuracy'], 98);
+    expect(mem.saved!['errors'], 2);
+  });
 
   test('Три разных варианта на каждом уровне, в том числе на границах', () {
     final rng = Random(107);
@@ -137,10 +226,16 @@ void main() {
       );
       answer(a, 1);
       final options = a.options;
-      await data.save(Level.two, a, mode: AnswerMode.keyboard);
+      await data.save(
+        Level.two,
+        a,
+        mode: AnswerMode.keyboard,
+        display: DisplayMode.list,
+      );
       await data.db.close();
       data = await LocalData.open(path: path);
       expect(data.mode, AnswerMode.keyboard);
+      expect(data.display, DisplayMode.list);
       expect(data.draft!.mode, AnswerMode.choice);
       expect(data.draft!.options, options);
       expect(data.draft!.errors, 1);
