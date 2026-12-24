@@ -16,7 +16,9 @@ Future<void> main() async {
 Future<void> launch() async {
   try {
     final data = await LocalData.open();
-    runApp(Training(data, data.level, data.draft, data.history));
+    runApp(
+      Training(data, data.level, data.draft, data.history, mode: data.mode),
+    );
   } catch (_) {
     runApp(
       MaterialApp(
@@ -36,7 +38,15 @@ Future<void> launch() async {
 enum Screen { home, settings, countdown, play, history, result }
 
 class Training extends StatefulWidget {
-  const Training(this.store, this.level, this.draft, this.history, {super.key});
+  const Training(
+    this.store,
+    this.level,
+    this.draft,
+    this.history, {
+    super.key,
+    this.mode = AnswerMode.keyboard,
+  });
+  final AnswerMode mode;
   final Storage store;
   final Level level;
   final Attempt? draft;
@@ -47,6 +57,7 @@ class Training extends StatefulWidget {
 
 class _TrainingState extends State<Training> with WidgetsBindingObserver {
   late Level level = widget.level;
+  late AnswerMode mode = widget.mode;
   late Attempt? attempt = widget.draft;
   late final history = widget.history;
   Screen screen = Screen.home;
@@ -89,7 +100,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   Future<void> save() async {
     final snapshot = pending;
     try {
-      await widget.store.save(level, attempt, result: snapshot);
+      await widget.store.save(level, attempt, result: snapshot, mode: mode);
       if (identical(snapshot, pending)) pending = null;
       if (mounted && failed) setState(() => failed = false);
     } catch (_) {
@@ -109,6 +120,8 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       pause();
+    } else if (attempt!.mode == AnswerMode.choice) {
+      return true;
     } else if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       input('↵');
@@ -132,7 +145,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       setState(expire);
       return;
     }
-    attempt ??= Attempt(level, DateTime.now(), completedToday, generate(level));
+    attempt ??= Attempt(
+      level,
+      DateTime.now(),
+      completedToday,
+      generate(level),
+      mode: mode,
+    );
     save();
     setState(() {
       counter = 3;
@@ -184,6 +203,11 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     if (screen != Screen.play) return;
     final a = attempt!;
     syncTime();
+    if (a.mode == AnswerMode.choice) {
+      if (!a.options.contains(int.tryParse(key))) return;
+      a.input = key;
+      key = '↵';
+    }
     if (key != '↵') {
       a.edit(key);
     } else {
@@ -231,6 +255,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   Widget page() => switch (screen) {
     Screen.home => Home(
       level,
+      mode,
       attempt,
       completedToday,
       history,
@@ -238,13 +263,23 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       () => setState(() => screen = Screen.settings),
       () => setState(() => screen = Screen.history),
     ),
-    Screen.settings => Settings(level, attempt != null, (value) {
-      setState(() {
-        level = value;
-        screen = Screen.home;
-      });
-      save();
-    }, back),
+    Screen.settings => Settings(
+      level,
+      mode,
+      (next) {
+        setState(() => mode = next);
+        save();
+      },
+      attempt != null,
+      (value) {
+        setState(() {
+          level = value;
+          screen = Screen.home;
+        });
+        save();
+      },
+      back,
+    ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
     Screen.play => Play(attempt!, mistake, input, pause),
     Screen.history => History(

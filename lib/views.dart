@@ -87,6 +87,7 @@ const inset = EdgeInsets.fromLTRB(20, 20, 20, 24);
 class Home extends StatelessWidget {
   const Home(
     this.level,
+    this.mode,
     this.draft,
     this.finished,
     this.history,
@@ -96,6 +97,7 @@ class Home extends StatelessWidget {
     super.key,
   });
   final Level level;
+  final AnswerMode mode;
   final Attempt? draft;
   final bool finished;
   final List<Json> history;
@@ -155,11 +157,9 @@ class Home extends StatelessWidget {
           const SizedBox(height: 24),
           if (a == null) ...[
             Text('По одному примеру', style: type(17)),
-            Text(
-              'Цифровая клавиатура',
-              style: type(16, muted, FontWeight.w400),
-            ),
+            Text(mode.label, style: type(16, muted, FontWeight.w400)),
           ] else ...[
+            Text(a.mode.label, style: type(16, muted)),
             Text(
               '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
@@ -188,7 +188,17 @@ class Home extends StatelessWidget {
 }
 
 class Settings extends StatelessWidget {
-  const Settings(this.level, this.paused, this.select, this.back, {super.key});
+  const Settings(
+    this.level,
+    this.mode,
+    this.changeMode,
+    this.paused,
+    this.select,
+    this.back, {
+    super.key,
+  });
+  final AnswerMode mode;
+  final ValueChanged<AnswerMode> changeMode;
   final Level level;
   final bool paused;
   final ValueChanged<Level> select;
@@ -197,13 +207,32 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: inset,
     children: [
-      heading('Сложность', back),
+      heading('Настройки', back),
       gap,
       if (paused)
         Text(
           'Изменения вступят в силу со следующей сотни.',
           style: type(16, muted),
         ),
+      Text('Способ ответа', style: type(18)),
+      for (final m in AnswerMode.values) ...[
+        small,
+        ListTile(
+          enableFeedback: false,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          tileColor: mode == m ? mint : Colors.white,
+          title: Text(m.label, style: type(16)),
+          trailing: Icon(
+            mode == m ? Icons.check_circle : Icons.circle_outlined,
+            color: pine,
+          ),
+          onTap: () => changeMode(m),
+        ),
+      ],
+      gap,
+      Text('Сложность', style: type(18)),
       for (final l in Level.values) ...[
         small,
         ListTile(
@@ -302,22 +331,23 @@ class Play extends StatelessWidget {
             child: Text(a.current.expression.text, style: type(46)),
           ),
         ),
-        Expanded(
-          flex: 3,
-          child: Container(
-            decoration: BoxDecoration(
-              color: mint,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                a.input.isEmpty ? '?' : a.input.replaceFirst('-', '−'),
-                style: type(39, a.input.isEmpty ? muted : pine),
+        if (a.mode == AnswerMode.keyboard)
+          Expanded(
+            flex: 3,
+            child: Container(
+              decoration: BoxDecoration(
+                color: mint,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  a.input.isEmpty ? '?' : a.input.replaceFirst('-', '−'),
+                  style: type(39, a.input.isEmpty ? muted : pine),
+                ),
               ),
             ),
           ),
-        ),
         SizedBox(
           height: 38,
           child: Center(
@@ -340,20 +370,50 @@ class Play extends StatelessWidget {
             ),
           ),
         ),
-        for (final row in const ['123', '456', '789', '−0⌫'])
-          Expanded(
-            flex: 3,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: row.split('').map(digitButton).toList(),
+        if (a.mode == AnswerMode.choice) ...[
+          for (final n in a.options)
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: FilledButton(
+                  key: ValueKey((a.answers.length, n)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: pine,
+                    enableFeedback: false,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                  onPressed: () => input(n.toString()),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      n.toString().replaceFirst('-', '−'),
+                      style: type(32),
+                    ),
+                  ),
+                ),
+              ),
             ),
+          gap,
+        ] else ...[
+          for (final row in const ['123', '456', '789', '−0⌫'])
+            Expanded(
+              flex: 3,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: row.split('').map(digitButton).toList(),
+              ),
+            ),
+          small,
+          button(
+            'Подтвердить  ↵',
+            int.tryParse(a.input) == null ? null : () => input('↵'),
+            label: 'Подтвердить ответ',
           ),
-        small,
-        button(
-          'Подтвердить  ↵',
-          int.tryParse(a.input) == null ? null : () => input('↵'),
-          label: 'Подтвердить ответ',
-        ),
+        ],
       ],
     ),
   );

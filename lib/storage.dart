@@ -5,23 +5,35 @@ import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
 
 abstract interface class Storage {
-  Future<void> save(Level level, Attempt? attempt, {Json? result});
+  Future<void> save(
+    Level level,
+    Attempt? attempt, {
+    Json? result,
+    AnswerMode mode = AnswerMode.keyboard,
+  });
 }
 
 class LocalData implements Storage {
   LocalData(this.db);
   final Database db;
   Level level = Level.one;
+  AnswerMode mode = AnswerMode.keyboard;
   Attempt? draft;
   final List<Json> history = [];
 
   static Future<LocalData> open({String path = 'training.db'}) async {
     final db = await openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, old, _) async {
+        if (old < 2)
+          await db.execute(
+            "ALTER TABLE state ADD COLUMN mode TEXT NOT NULL DEFAULT 'keyboard'",
+          );
+      },
       onCreate: (db, version) async {
         await db.execute(
-          'CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, draft TEXT)',
+          "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard')",
         );
         await db.execute(
           'CREATE TABLE history (id TEXT PRIMARY KEY, result TEXT)',
@@ -32,6 +44,7 @@ class LocalData implements Storage {
     final state = await db.query('state');
     if (state.isNotEmpty) {
       data.level = Level.values[state.single['level'] as int];
+      data.mode = AnswerMode.values.byName(state.single['mode'] as String);
       final raw = state.single['draft'] as String?;
       if (raw != null) data.draft = Attempt.restore(jsonDecode(raw));
     }
@@ -44,12 +57,18 @@ class LocalData implements Storage {
   // Snapshot before scheduling I/O. One transaction replaces the draft with
   // the result, so a restart never restores a finished attempt.
   @override
-  Future<void> save(Level level, Attempt? attempt, {Json? result}) {
+  Future<void> save(
+    Level level,
+    Attempt? attempt, {
+    Json? result,
+    AnswerMode mode = AnswerMode.keyboard,
+  }) {
     final draft = attempt == null ? null : jsonEncode(attempt.toJson());
     return db.transaction((tx) async {
       await tx.insert('state', {
         'id': 1,
         'level': level.index,
+        'mode': mode.name,
         'draft': draft,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       if (result != null) {

@@ -1,4 +1,37 @@
+import 'dart:math';
 import 'generator.dart';
+
+enum AnswerMode {
+  keyboard('Цифровая клавиатура'),
+  choice('Выбор из трёх');
+
+  const AnswerMode(this.label);
+  final String label;
+}
+
+List<int> alternatives(Level level, int answer, Random rng) {
+  final (low, high) = switch (level) {
+    Level.one => (0, 18),
+    Level.two => (1, 29),
+    Level.three => (0, 60),
+    Level.four => (-729, 729),
+    Level.five => (-20736, 20736),
+  };
+  final offsets = [
+    1,
+    2,
+    3,
+    4,
+    if (answer.abs() >= 10) ...[5, 10],
+    if (answer.abs() >= 100) ...[20, 100],
+  ];
+  final pool = <int>[
+    for (final step in offsets)
+      for (final n in [answer - step, answer + step])
+        if (n >= low && n <= high) n,
+  ]..shuffle(rng);
+  return List.unmodifiable([answer, ...pool.take(2)]..shuffle(rng));
+}
 
 typedef Json = Map<String, dynamic>;
 
@@ -11,10 +44,26 @@ String clock(int milliseconds) {
 }
 
 class Attempt {
-  Attempt(this.level, this.started, this.practice, this.tasks)
-    : queue = List.generate(100, (i) => i);
+  Attempt(
+    this.level,
+    this.started,
+    this.practice,
+    this.tasks, {
+    this.mode = AnswerMode.keyboard,
+  }) : queue = List.generate(100, (i) => i);
 
   final Level level;
+  final AnswerMode mode;
+  List<int>? _options;
+  List<int> get options {
+    if (mode != AnswerMode.choice || done) return const [];
+    return _options ??= alternatives(
+      level,
+      current.expression.answer,
+      Random(),
+    );
+  }
+
   final DateTime started;
   final bool practice;
   final List<Task> tasks;
@@ -53,12 +102,15 @@ class Attempt {
       queue.add(index);
     }
     answers.add(value);
+    _options = null;
     input = '';
     return correct;
   }
 
   Json toJson() => {
     'level': level.index,
+    'mode': mode.name,
+    if (mode == AnswerMode.choice) 'options': options,
     'start': started.toIso8601String(),
     'practice': practice,
     'tasks': [
@@ -83,6 +135,7 @@ class Attempt {
           expression: (text: rows[i][0] as String, answer: rows[i][1] as int),
         ),
       ),
+      mode: data['mode'] == 'choice' ? AnswerMode.choice : AnswerMode.keyboard,
     );
     for (final value in data['answers']) {
       a.input = value.toString();
@@ -90,6 +143,9 @@ class Attempt {
     }
     a.elapsed = data['elapsed'];
     a.input = data['input'];
+    if (data['options'] != null) {
+      a._options = List<int>.unmodifiable(data['options']);
+    }
     return a;
   }
 
