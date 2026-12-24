@@ -1,0 +1,7 @@
+.dart_tool/
+build/
+.idea/
+*.iml
+.flutter-plugins*
+/platform_host/
+/android/
