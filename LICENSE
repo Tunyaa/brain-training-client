@@ -1,0 +1,23 @@
+# Brain Training Noncommercial License 1.0
+
+Copyright © 2026 Tunyaa
+
+[Client](https://github.com/Tunyaa/brain-training-client) · [Server](https://github.com/Tunyaa/brain-training-server)
+
+**1. Scope.** The original project comprises the repositories above and their official successors designated by Tunyaa. These terms cover code expressly offered by its rights holders under this license. Third-party libraries and materials retain their own licenses.
+
+**2. Permission.** Each rights holder, to the extent of their rights, grants worldwide, royalty-free permission to run, study, copy, modify, distribute and provide network access to the code for noncommercial purposes subject to these terms.
+
+**3. Commercial use and education.** Commercial use, sales of copies or access, paid features, subscriptions and advertising monetization are prohibited. Educational institutions, including private schools and learning centers, may use the software for instruction even when tuition is charged. This exception does not permit selling the software itself or access to it.
+
+**4. Donations.** Voluntary donations to develop the original project are permitted without paid benefits. Soliciting or accepting donations to develop a third-party version is prohibited, including through external pages.
+
+**5. Attribution and identity.** When distributing the software or providing network access, retain this text, the Tunyaa copyright notice and other rights holders’ notices. Identify your changes and link to the original project. Using the original name, logo or icon to brand a third-party version requires prior written permission from Tunyaa. A neutral textual reference to identify the original project is permitted. Do not present a third-party version as official.
+
+**6. Source code.** When providing a modified version to others or making it available to them over a network, simultaneously publish the complete corresponding source code, including modifications, under these same terms. This includes modified servers. Include build instructions and scripts. Exclude secrets and personal data. Provide a direct link in the application or service description to free source access without registration. Keep the source code of each modified version available for as long as you distribute that version or provide others with network access to it. Once you cease both distribution of that version and provision of network access to it, your obligation to maintain access to its source code ends. Private changes that are neither shared with others nor made available to them over a network need not be published.
+
+**7. Contributions.** By submitting code for inclusion in the original project under these terms, you retain your rights and confirm that you may license your contribution under these terms, including use in the original project supported by voluntary donations under section 4. Rights in pre-existing third-party materials are preserved.
+
+**8. Warranty.** The software is provided as is. To the extent permitted by applicable law, rights holders disclaim warranties and liability for harm arising from use of the software. Mandatory user rights remain unaffected.
+
+**9. Language and permission requests.** The English text controls if a translation differs. To request permission under section 5, open a GitHub issue in either official repository or email the project (oldcampthunder@gmail.com). Specify the asset, the proposed use and where it will appear. Wait for explicit written permission from Tunyaa before using it. A request alone grants no permission.
