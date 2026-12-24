@@ -2,6 +2,7 @@ name: Android
 on:
   push:
     branches: [main]
+    tags: ['v*-alpha.*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -11,24 +12,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter pub get
+          flutter-version: '3.35.7'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --reporter expanded
       - name: Generate Android host
         run: |
           flutter create --platforms=android --org dev.tunyaa --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
-      - run: flutter build apk --debug
+          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга"/' android/app/src/main/AndroidManifest.xml
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: brain-training-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: brain-training-android
+          path: brain-training.apk
           if-no-files-found: error
+  preview:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: brain-training-android
+      - name: Publish Android preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" brain-training.apk --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --title "100 примеров · $GITHUB_REF_NAME" \
+            --notes "Пять уровней, цифровая клавиатура, пауза, исправления и история без сети. Анализ и тесты Flutter пройдены. Проверьте возврат к № 61 и штрафы при повторе. Временная тестовая подпись. Обновление поверх этой версии не гарантировано."
