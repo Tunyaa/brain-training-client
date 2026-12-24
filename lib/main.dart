@@ -17,7 +17,14 @@ Future<void> launch() async {
   try {
     final data = await LocalData.open();
     runApp(
-      Training(data, data.level, data.draft, data.history, mode: data.mode),
+      Training(
+        data,
+        data.level,
+        data.draft,
+        data.history,
+        mode: data.mode,
+        display: data.display,
+      ),
     );
   } catch (_) {
     runApp(
@@ -45,8 +52,10 @@ class Training extends StatefulWidget {
     this.history, {
     super.key,
     this.mode = AnswerMode.keyboard,
+    this.display = DisplayMode.single,
   });
   final AnswerMode mode;
+  final DisplayMode display;
   final Storage store;
   final Level level;
   final Attempt? draft;
@@ -58,6 +67,7 @@ class Training extends StatefulWidget {
 class _TrainingState extends State<Training> with WidgetsBindingObserver {
   late Level level = widget.level;
   late AnswerMode mode = widget.mode;
+  late DisplayMode display = widget.display;
   late Attempt? attempt = widget.draft;
   late final history = widget.history;
   Screen screen = Screen.home;
@@ -100,7 +110,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   Future<void> save() async {
     final snapshot = pending;
     try {
-      await widget.store.save(level, attempt, result: snapshot, mode: mode);
+      await widget.store.save(
+        level,
+        attempt,
+        result: snapshot,
+        mode: mode,
+        display: display,
+      );
       if (identical(snapshot, pending)) pending = null;
       if (mounted && failed) setState(() => failed = false);
     } catch (_) {
@@ -256,6 +272,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     Screen.home => Home(
       level,
       mode,
+      display,
       attempt,
       completedToday,
       history,
@@ -266,6 +283,11 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     Screen.settings => Settings(
       level,
       mode,
+      display,
+      (next) {
+        setState(() => display = next);
+        save();
+      },
       (next) {
         setState(() => mode = next);
         save();
@@ -281,7 +303,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       back,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
-    Screen.play => Play(attempt!, mistake, input, pause),
+    Screen.play => Play(attempt!, mistake, input, pause, display),
     Screen.history => History(
       history,
       (row) => setState(() {

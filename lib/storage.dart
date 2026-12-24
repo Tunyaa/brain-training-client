@@ -10,6 +10,7 @@ abstract interface class Storage {
     Attempt? attempt, {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
+    DisplayMode display = DisplayMode.single,
   });
 }
 
@@ -18,14 +19,20 @@ class LocalData implements Storage {
   final Database db;
   Level level = Level.one;
   AnswerMode mode = AnswerMode.keyboard;
+  DisplayMode display = DisplayMode.single;
   Attempt? draft;
   final List<Json> history = [];
 
   static Future<LocalData> open({String path = 'training.db'}) async {
     final db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onUpgrade: (db, old, _) async {
+        if (old < 3) {
+          await db.execute(
+            "ALTER TABLE state ADD COLUMN display TEXT NOT NULL DEFAULT 'single'",
+          );
+        }
         if (old < 2)
           await db.execute(
             "ALTER TABLE state ADD COLUMN mode TEXT NOT NULL DEFAULT 'keyboard'",
@@ -33,7 +40,7 @@ class LocalData implements Storage {
       },
       onCreate: (db, version) async {
         await db.execute(
-          "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard')",
+          "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard', display TEXT NOT NULL DEFAULT 'single')",
         );
         await db.execute(
           'CREATE TABLE history (id TEXT PRIMARY KEY, result TEXT)',
@@ -45,6 +52,9 @@ class LocalData implements Storage {
     if (state.isNotEmpty) {
       data.level = Level.values[state.single['level'] as int];
       data.mode = AnswerMode.values.byName(state.single['mode'] as String);
+      data.display = DisplayMode.values.byName(
+        state.single['display'] as String,
+      );
       final raw = state.single['draft'] as String?;
       if (raw != null) data.draft = Attempt.restore(jsonDecode(raw));
     }
@@ -62,6 +72,7 @@ class LocalData implements Storage {
     Attempt? attempt, {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
+    DisplayMode display = DisplayMode.single,
   }) {
     final draft = attempt == null ? null : jsonEncode(attempt.toJson());
     return db.transaction((tx) async {
@@ -69,6 +80,7 @@ class LocalData implements Storage {
         'id': 1,
         'level': level.index,
         'mode': mode.name,
+        'display': display.name,
         'draft': draft,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       if (result != null) {
