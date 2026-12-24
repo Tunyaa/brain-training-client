@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' show AppLifecycleState;
 import 'package:brain_training/hundred/attempt.dart';
 import 'package:brain_training/hundred/generator.dart';
@@ -27,12 +28,128 @@ void answer(Attempt a, int n) {
 class Memory implements Storage {
   Json? saved;
   @override
-  Future<void> save(Level level, Attempt? attempt, {Json? result}) async {
+  Future<void> save(
+    Level level,
+    Attempt? attempt, {
+    Json? result,
+    AnswerMode mode = AnswerMode.keyboard,
+  }) async {
     saved = result;
   }
 }
 
 void main() {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  test('Три разных варианта на каждом уровне, в том числе на границах', () {
+    final rng = Random(107);
+    final bounds = [(0, 18), (1, 29), (0, 60), (-729, 729), (-20736, 20736)];
+    for (final l in Level.values) {
+      final (lo, hi) = bounds[l.index];
+      final positions = <int>{};
+      for (final n in [
+        lo,
+        hi,
+        for (final task in generate(l, random: rng)) task.expression.answer,
+      ]) {
+        final options = alternatives(l, n, rng);
+        expect(options, hasLength(3));
+        expect(options.toSet(), hasLength(3));
+        expect(options, contains(n));
+        expect(options, everyElement(inInclusiveRange(lo, hi)));
+        positions.add(options.indexOf(n));
+      }
+      expect(positions, {0, 1, 2});
+    }
+  });
+
+  test('Черновик первого выпуска остаётся с клавиатурой', () {
+    final data = hundred().toJson()..remove('mode');
+    expect(Attempt.restore(data).mode, AnswerMode.keyboard);
+  });
+
+  testWidgets(
+    'Вариант сразу подтверждается, штраф и повтор работают после паузы',
+    (t) async {
+      final a = Attempt(
+        Level.one,
+        DateTime.now(),
+        false,
+        hundred().tasks,
+        mode: AnswerMode.choice,
+      );
+      for (var i = 0; i < 99; i++) {
+        answer(a, 0);
+      }
+      final mem = Memory();
+      await t.pumpWidget(
+        Training(mem, Level.one, a, [], mode: AnswerMode.choice),
+      );
+      Future<void> resume() async {
+        await t.tap(find.text('Продолжить'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 3));
+      }
+
+      await resume();
+      expect(find.text('Подтвердить  ↵'), findsNothing);
+      final wrong = a.options.firstWhere((n) => n != 0);
+      await t.tap(find.text('$wrong'));
+      await t.pump();
+      expect(a.errors, 1);
+      expect(a.correcting, isTrue);
+      final before = a.options;
+      await t.tap(find.byTooltip('Пауза'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Настроить'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Цифровая клавиатура'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Назад'));
+      await t.pumpAndSettle();
+      await resume();
+      expect(a.options, before);
+      expect(a.mode, AnswerMode.choice);
+      await t.tap(find.text('0'));
+      await t.pumpAndSettle();
+      expect(mem.saved!['accuracy'], 99);
+      expect(mem.saved!['errors'], 1);
+    },
+  );
+
+  test(
+    'SQLite: способ следующей сотни независим от активных вариантов',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('brain_choices_');
+      final path = '${dir.path}/test.db';
+      var data = await LocalData.open(path: path);
+      addTearDown(() async {
+        await data.db.close();
+        await dir.delete(recursive: true);
+      });
+      final a = Attempt(
+        Level.one,
+        DateTime.now(),
+        false,
+        hundred().tasks,
+        mode: AnswerMode.choice,
+      );
+      answer(a, 1);
+      final options = a.options;
+      await data.save(Level.two, a, mode: AnswerMode.keyboard);
+      await data.db.close();
+      data = await LocalData.open(path: path);
+      expect(data.mode, AnswerMode.keyboard);
+      expect(data.draft!.mode, AnswerMode.choice);
+      expect(data.draft!.options, options);
+      expect(data.draft!.errors, 1);
+      await data.save(Level.two, null, mode: AnswerMode.choice);
+      await data.db.close();
+      data = await LocalData.open(path: path);
+      expect(data.mode, AnswerMode.choice);
+    },
+  );
   test('Пустой ввод, минус, пять цифр и удаление', () {
     final a = hundred();
     expect(a.confirm(), isNull);
@@ -81,8 +198,6 @@ void main() {
   });
 
   test('SQLite: № 61, ввод, штраф и атомарное завершение', () async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
     final dir = await Directory.systemTemp.createTemp('brain_test_');
     final path = '${dir.path}/test.db';
     var data = await LocalData.open(path: path);
