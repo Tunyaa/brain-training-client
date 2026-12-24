@@ -1,23 +1,298 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-void main() => runApp(
-  const Directionality(
-    textDirection: TextDirection.ltr,
-    child: ColoredBox(
-      color: Color(0xfff5f7fa),
-      child: Center(
-        child: DefaultTextStyle(
-          style: TextStyle(color: Color(0xff19314b), fontSize: 18),
+import 'hundred/attempt.dart';
+import 'hundred/generator.dart';
+import 'storage.dart';
+import 'views.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await launch();
+}
+
+Future<void> launch() async {
+  try {
+    final data = await LocalData.open();
+    runApp(Training(data, data.level, data.draft, data.history));
+  } catch (_) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: launch,
+              child: const Text('Не удалось открыть историю. Повторить'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum Screen { home, settings, countdown, play, history, result }
+
+class Training extends StatefulWidget {
+  const Training(this.store, this.level, this.draft, this.history, {super.key});
+  final Storage store;
+  final Level level;
+  final Attempt? draft;
+  final List<Json> history;
+  @override
+  State<Training> createState() => _TrainingState();
+}
+
+class _TrainingState extends State<Training> with WidgetsBindingObserver {
+  late Level level = widget.level;
+  late Attempt? attempt = widget.draft;
+  late final history = widget.history;
+  Screen screen = Screen.home;
+  Json? result;
+  bool fromHistory = false;
+  bool failed = false;
+  Json? pending;
+  Timer? timer;
+  Timer? feedback;
+  int counter = 3;
+  String? mistake;
+  final watch = Stopwatch();
+  int base = 0;
+  bool get busy => screen == Screen.play || screen == Screen.countdown;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(keyboard);
+    expire();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(keyboard);
+    timer?.cancel();
+    feedback?.cancel();
+    super.dispose();
+  }
+
+  void expire() {
+    if (attempt != null && !attempt!.resumable(DateTime.now())) {
+      attempt = null;
+      save();
+    }
+  }
+
+  Future<void> save() async {
+    final snapshot = pending;
+    try {
+      await widget.store.save(level, attempt, result: snapshot);
+      if (identical(snapshot, pending)) pending = null;
+      if (mounted && failed) setState(() => failed = false);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && busy) pause();
+    if (state == AppLifecycleState.resumed && !busy) setState(expire);
+  }
+
+  bool keyboard(KeyEvent event) {
+    if (!busy) return false;
+    if (event is! KeyDownEvent || screen != Screen.play) return true;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      pause();
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      input('↵');
+    } else if (key == LogicalKeyboardKey.backspace) {
+      input('⌫');
+    } else if (event.character == '-') {
+      input('−');
+    } else if (RegExp(r'^[0-9]$').hasMatch(event.character ?? '')) {
+      input(event.character!);
+    }
+    return true;
+  }
+
+  bool get completedToday => history.any(
+    (r) => !r['practice'] && r['start'].startsWith(day(DateTime.now())),
+  );
+
+  void start() {
+    if (busy || pending != null) return;
+    if (attempt != null && !attempt!.resumable(DateTime.now())) {
+      setState(expire);
+      return;
+    }
+    attempt ??= Attempt(level, DateTime.now(), completedToday, generate(level));
+    save();
+    setState(() {
+      counter = 3;
+      screen = Screen.countdown;
+    });
+    timer = Timer.periodic(const Duration(seconds: 1), (tick) {
+      if (--counter > 0) {
+        setState(() {});
+        return;
+      }
+      tick.cancel();
+      setState(() => screen = Screen.play);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || screen != Screen.play || attempt!.correcting) return;
+        base = attempt!.elapsed;
+        watch
+          ..reset()
+          ..start();
+        timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+          final old = attempt!.elapsed ~/ 1000;
+          syncTime();
+          if (old != attempt!.elapsed ~/ 1000) {
+            setState(() {});
+            if (attempt!.elapsed ~/ 1000 % 5 == 0) save();
+          }
+        });
+      });
+    });
+  }
+
+  void syncTime() {
+    if (watch.isRunning) attempt!.elapsed = base + watch.elapsedMilliseconds;
+  }
+
+  void pause() {
+    timer?.cancel();
+    feedback?.cancel();
+    syncTime();
+    watch.stop();
+    mistake = null;
+    setState(() {
+      screen = Screen.home;
+      expire();
+    });
+    save();
+  }
+
+  void input(String key) {
+    if (screen != Screen.play) return;
+    final a = attempt!;
+    syncTime();
+    if (key != '↵') {
+      a.edit(key);
+    } else {
+      final submitted = a.input;
+      final number = a.current.number;
+      final correct = a.confirm();
+      if (correct == null) return;
+      feedback?.cancel();
+      mistake = null;
+      if (!correct) {
+        mistake = '№ $number  ·  $submitted     +5 сек.';
+        feedback = Timer(const Duration(milliseconds: 1100), () {
+          setState(() => mistake = null);
+        });
+      }
+      if (a.correcting) {
+        timer?.cancel();
+        watch.stop();
+      }
+      if (a.done) {
+        result = a.summary(DateTime.now(), recordFor(history, a.level));
+        history.insert(0, result!);
+        pending = result;
+        attempt = null;
+        fromHistory = false;
+        screen = Screen.result;
+      }
+    }
+    setState(() {});
+    save();
+  }
+
+  void back() {
+    if (busy) {
+      pause();
+    } else {
+      setState(
+        () => screen = screen == Screen.result && fromHistory
+            ? Screen.history
+            : Screen.home,
+      );
+    }
+  }
+
+  Widget page() => switch (screen) {
+    Screen.home => Home(
+      level,
+      attempt,
+      completedToday,
+      history,
+      start,
+      () => setState(() => screen = Screen.settings),
+      () => setState(() => screen = Screen.history),
+    ),
+    Screen.settings => Settings(level, attempt != null, (value) {
+      setState(() {
+        level = value;
+        screen = Screen.home;
+      });
+      save();
+    }, back),
+    Screen.countdown => Center(child: Text('$counter', style: type(112))),
+    Screen.play => Play(attempt!, mistake, input, pause),
+    Screen.history => History(
+      history,
+      (row) => setState(() {
+        result = row;
+        screen = Screen.result;
+        fromHistory = true;
+      }),
+      back,
+    ),
+    Screen.result => Summary(result!, back, fromHistory),
+  };
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'Тренировка мозга',
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
+      scaffoldBackgroundColor: paper,
+    ),
+    home: PopScope(
+      canPop: screen == Screen.home,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) back();
+      },
+      child: Scaffold(
+        body: SafeArea(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Тренировка мозга'),
-              Text('100 примеров', style: TextStyle(fontSize: 32)),
-              Text('Уровни в разработке'),
+              if (failed)
+                TextButton(
+                  onPressed: save,
+                  child: const Text('Не удалось сохранить. Повторить'),
+                ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: page(),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     ),
-  ),
-);
+  );
+}
