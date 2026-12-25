@@ -471,7 +471,23 @@ class Play extends StatelessWidget {
           child: Center(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
-              child: mistake == null
+              child:
+                  a.handwritten &&
+                      display == DisplayMode.single &&
+                      a.passPosition > 0
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          Text(
+                            '№ ${a.passTask(a.passPosition - 1).number}  ·  ${a.passTask(a.passPosition - 1).expression.text} = ',
+                            style: type(16, muted),
+                          ),
+                          WrittenAnswer(a.drawingAt(a.passPosition - 1)),
+                        ],
+                      ),
+                    )
+                  : mistake == null
                   ? display == DisplayMode.table &&
                             a.level.index >= Level.three.index
                         ? FittedBox(
@@ -558,7 +574,7 @@ class TaskTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, box) {
-      final long = a.level.index >= Level.three.index;
+      final long = a.handwritten || a.level.index >= Level.three.index;
       final rows = (box.maxHeight / (long ? 62 : 46))
           .floor()
           .clamp(1, 20)
@@ -596,18 +612,22 @@ class TaskTable extends StatelessWidget {
         : reply != null
         ? muted
         : ink;
-    final value = a.handwritten && i < a.passPosition
-        ? '✓'
-        : reply?.toString() ?? (selected && a.input.isNotEmpty ? a.input : '?');
+    final value =
+        reply?.toString() ?? (selected && a.input.isNotEmpty ? a.input : '?');
     final number = Text(
       '№${task.number}',
       style: type(12, selected ? Colors.white : muted),
     );
     final expression = Text(task.expression.text, style: type(18, textColor));
-    final answer = Text(
-      '= ${value.replaceFirst('-', '−')}',
-      style: type(18, textColor),
-    );
+    final answer = a.handwritten && i < a.passPosition
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('= ', style: type(18, muted)),
+              WrittenAnswer(a.drawingAt(i)),
+            ],
+          )
+        : Text('= ${value.replaceFirst('-', '−')}', style: type(18, textColor));
     return Semantics(
       key: ValueKey('cell-${task.number}'),
       selected: selected,
@@ -750,10 +770,8 @@ class _TaskListState extends State<TaskList> {
               : past
               ? muted
               : ink;
-          final value = past
-              ? a.handwritten
-                    ? '✓'
-                    : a.answers[row].toString()
+          final value = past && !a.handwritten
+              ? a.answers[row].toString()
               : selected && a.input.isNotEmpty
               ? a.input
               : selected
@@ -790,7 +808,7 @@ class _TaskListState extends State<TaskList> {
                       child: Text(task.expression.text, style: type(21, color)),
                     ),
                   ),
-                  if (past)
+                  if (past && !a.handwritten)
                     Icon(
                       wrong ? Icons.close_rounded : Icons.check_rounded,
                       size: 16,
@@ -798,17 +816,20 @@ class _TaskListState extends State<TaskList> {
                     )
                   else
                     Text(' = ', style: type(17, color)),
-                  SizedBox(
-                    width: 70,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        value.replaceFirst('-', '−'),
-                        style: type(21, color),
+                  if (past && a.handwritten)
+                    WrittenAnswer(a.drawingAt(row))
+                  else
+                    SizedBox(
+                      width: 70,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          value.replaceFirst('-', '−'),
+                          style: type(21, color),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

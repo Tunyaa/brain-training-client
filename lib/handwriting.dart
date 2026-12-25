@@ -109,12 +109,51 @@ class _WritingPadState extends State<WritingPad> {
   );
 }
 
+class WrittenAnswer extends StatelessWidget {
+  const WrittenAnswer(this.drawing, {super.key});
+  final Drawing drawing;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Рукописный ответ',
+    child: SizedBox(
+      width: 70,
+      height: 32,
+      child: CustomPaint(painter: StrokePainter(drawing, fitInk: true)),
+    ),
+  );
+}
+
 class StrokePainter extends CustomPainter {
-  StrokePainter(this.ink);
+  StrokePainter(this.ink, {this.fitInk = false});
   final Drawing ink;
+  final bool fitInk;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    // Fit only the saved ink. Keep live input in the pad's coordinate space.
+    Offset map(double x, double y) => Offset(
+      x * (fitInk ? 2.7 : size.width / 1000),
+      y * (fitInk ? 1 : size.height / 1000),
+    );
+    var center = Offset.zero;
+    var scale = 1.0;
+    if (fitInk) {
+      Rect? bounds;
+      for (final stroke in ink) {
+        for (var i = 0; i + 1 < stroke.length; i += 2) {
+          final p = map(stroke[i].toDouble(), stroke[i + 1].toDouble());
+          final dot = Rect.fromCircle(center: p, radius: 1);
+          bounds = bounds?.expandToInclude(dot) ?? dot;
+        }
+      }
+      if (bounds == null) return;
+      center = bounds.center;
+      final sx = (size.width - 4) / bounds.width;
+      final sy = (size.height - 4) / bounds.height;
+      scale = (sx < sy ? sx : sy).clamp(0, .13).toDouble();
+    }
     final brush = Paint()
       ..color = pine
       ..strokeWidth = (size.height * .026).clamp(1.6, 4.0).toDouble()
@@ -123,8 +162,11 @@ class StrokePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     for (final s in ink) {
       if (s.length < 2) continue;
-      Offset at(int i) =>
-          Offset(s[i] * size.width / 1000, s[i + 1] * size.height / 1000);
+      Offset at(int i) {
+        final p = map(s[i].toDouble(), s[i + 1].toDouble());
+        return fitInk ? (p - center) * scale + size.center(Offset.zero) : p;
+      }
+
       final start = at(0);
       if (s.length == 2) {
         canvas.drawCircle(start, brush.strokeWidth / 2, Paint()..color = pine);
@@ -140,7 +182,8 @@ class StrokePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(StrokePainter oldDelegate) => true;
+  bool shouldRepaint(StrokePainter oldDelegate) =>
+      !fitInk || !oldDelegate.fitInk || !identical(ink, oldDelegate.ink);
 }
 
 class Review extends StatelessWidget {
@@ -285,7 +328,7 @@ class Review extends StatelessWidget {
                       width: 135,
                       height: 50,
                       child: CustomPaint(
-                        painter: StrokePainter(a.drawingAt(i)),
+                        painter: StrokePainter(a.drawingAt(i), fitInk: true),
                       ),
                     ),
                   ),
