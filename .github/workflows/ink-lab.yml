@@ -1,0 +1,53 @@
+name: Ink Lab
+on:
+  pull_request:
+    paths: ['ink-lab/**', '.github/workflows/ink-lab.yml']
+  push:
+    branches: [main]
+    paths: ['ink-lab/**', '.github/workflows/ink-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p ink-lab testDebugUnitTest assembleDebug --console=plain
+      - run: |
+          cp ink-lab/build/outputs/apk/debug/*.apk MindKata-Ink.apk
+          sha256sum MindKata-Ink.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ink-lab
+          path: |
+            MindKata-Ink.apk
+            SHA256SUMS
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ink-lab
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "ink-lab-$GITHUB_RUN_NUMBER" MindKata-Ink.apk SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "MindKata · Проверка почерка #$GITHUB_RUN_NUMBER" \
+            --notes "Отдельный тест на 10 или 40 чисел. При первом запуске нужен интернет для загрузки модели. Результаты можно скопировать до закрытия. Тестовая подпись Android."
