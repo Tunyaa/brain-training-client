@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
 
+part 'handwriting.dart';
+
 const pine = Color(0xff215846);
 const ink = Color(0xff163d33);
 const paper = Color(0xfff3f6ef);
@@ -119,7 +121,7 @@ class Home extends StatelessWidget {
           children: [
             const Icon(Icons.spa_rounded, color: pine, size: 28),
             const SizedBox(width: 10),
-            Expanded(child: Text('Тренировка мозга', style: type(19))),
+            Expanded(child: Text('MindKata', style: type(22))),
             IconButton(
               onPressed: log,
               tooltip: 'История',
@@ -176,7 +178,9 @@ class Home extends StatelessWidget {
               ),
             ),
             Text(
-              '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
+              a.reviewing
+                  ? 'Самопроверка · ${a.reviewPage + 1} / ${a.reviewPages}'
+                  : '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
             ),
             line('Время', clock(a.total)),
@@ -421,7 +425,7 @@ class Play extends StatelessWidget {
           ],
         ),
         LinearProgressIndicator(
-          value: a.correcting ? 1 : a.answers.length / 100,
+          value: a.correcting ? 1 : a.submitted / 100,
           color: pine,
           backgroundColor: mint,
           minHeight: 6,
@@ -435,7 +439,7 @@ class Play extends StatelessWidget {
         else if (display == DisplayMode.list)
           Expanded(
             flex: a.mode == AnswerMode.keyboard ? 10 : 9,
-            child: TaskList(a, a.answers.length, key: ValueKey(a.correcting)),
+            child: TaskList(a, a.submitted, key: ValueKey(a.correcting)),
           )
         else
           Expanded(
@@ -493,7 +497,12 @@ class Play extends StatelessWidget {
             ),
           ),
         ),
-        if (a.mode == AnswerMode.choice) ...[
+        if (a.handwritten) ...[
+          Expanded(
+            flex: display == DisplayMode.single ? 6 : 8,
+            child: WritingPad(a, input, key: ValueKey(a.submitted)),
+          ),
+        ] else if (a.mode == AnswerMode.choice) ...[
           for (final n in a.options)
             Expanded(
               flex: 2,
@@ -587,8 +596,9 @@ class TaskTable extends StatelessWidget {
         : reply != null
         ? muted
         : ink;
-    final value =
-        reply?.toString() ?? (selected && a.input.isNotEmpty ? a.input : '?');
+    final value = a.handwritten && i < a.passPosition
+        ? '✓'
+        : reply?.toString() ?? (selected && a.input.isNotEmpty ? a.input : '?');
     final number = Text(
       '№${task.number}',
       style: type(12, selected ? Colors.white : muted),
@@ -729,7 +739,10 @@ class _TaskListState extends State<TaskList> {
           final task = a.tasks[indices?[row] ?? row];
           final selected = row == current;
           final past = !retry && row < current;
-          final wrong = past && a.answers[row] != task.expression.answer;
+          final wrong =
+              past &&
+              !a.handwritten &&
+              a.answers[row] != task.expression.answer;
           final color = selected
               ? Colors.white
               : wrong
@@ -738,7 +751,9 @@ class _TaskListState extends State<TaskList> {
               ? muted
               : ink;
           final value = past
-              ? a.answers[row].toString()
+              ? a.handwritten
+                    ? '✓'
+                    : a.answers[row].toString()
               : selected && a.input.isNotEmpty
               ? a.input
               : selected

@@ -1,12 +1,28 @@
-# Тренировка мозга
+# MindKata
 
-«100 примеров» · Android · 0.1.0-alpha.5 · изменения по спецификации 0.61
+«100 примеров» · Android · 0.1.0-alpha.6 · изменения по спецификации 0.61
 
 На паузе нажмите «Прервать», затем «Сбросить попытку». Откроются настройки новой сотни. Отмена сохраняет прогресс. Отсчёт при старте и продолжении занимает 1,5 секунды. Ошибки считаются отдельно и не увеличивают время.
 
 On pause, choose “Прервать” and confirm to discard the current attempt and open settings. Cancel to keep progress. The countdown takes 1.5 seconds. Errors are counted separately and never add time.
 
-На главном экране нажмите «Начать» или выберите один из пяти уровней через «Настроить». Сотня работает без сети и регистрации. В «Настроить» выберите цифровую клавиатуру или «Выбор из трёх», затем нажмите на уровень. Во втором режиме касание сразу отправляет ответ. Два разных числа подбираются рядом с ответом в пределах диапазона уровня. Пауза сохраняет порядок кнопок. При исправлении варианты перемешиваются заново. Изменения уровня и способа ответа применяются со следующей сотни. Вид задания можно изменить на паузе. Повтор после сегодняшней основной сотни считается свободной тренировкой.
+На главном экране нажмите «Начать» или выберите один из пяти уровней через «Настроить». Сотня работает без сети и регистрации. В «Настроить» выберите цифровую клавиатуру, «Выбор из трёх» или «Рукописный ввод», затем нажмите на уровень. Во втором режиме касание сразу отправляет ответ. Два разных числа подбираются рядом с ответом в пределах диапазона уровня. Пауза сохраняет порядок кнопок. При исправлении варианты перемешиваются заново. Изменения уровня и способа ответа применяются со следующей сотни. Вид задания можно изменить на паузе. Повтор после сегодняшней основной сотни считается свободной тренировкой.
+
+## Рукописный ввод
+
+В «Настроить» выберите «Рукописный ввод», вид задания и уровень. Напишите ответ пальцем или стилусом. «Очистить» стирает только текущий ввод. «Далее» фиксирует непустую запись. Сохраняются штрихи, распознавания нет.
+
+После № 100 сравните записи с правильными ответами. Касание отмечает ошибку, повторное касание снимает её. Листайте по пять записей. На последней странице нажмите «Подтвердить проверку». Только отмеченные номера попадут в таблицу исправлений. Повторяйте до проверки без отметок. Время остановлено с конца первого прохода. При завершении черновик с записями заменяется итогом в одной транзакции SQLite.
+
+На телефоне проверьте паузу в середине числа, возврат к предыдущей странице и повторную ошибку. Для 100 ответов с двумя ошибками и одной повторной ожидаются 98% и три ошибки. Установка отдельная, данные прошлых приложений не импортируются.
+
+## Handwriting on Android
+
+In settings (Настроить), choose Рукописный ввод, a layout and a level. Write with a finger or stylus. Очистить clears the current input. Далее saves the strokes and moves on. No handwriting recognition is used. All five levels support single, list and table layouts.
+
+After item 100, tap incorrect entries to mark them and tap again to undo. Confirm on the last page. Rewrite only marked items in the correction table and check them again. Timing stops after the first pass. The local SQLite draft retains strokes and pending marks across pauses. Completion replaces the draft with one summary, without individual answers or drawings.
+
+Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter test. The Android workflow builds a separate preview app with a temporary signature. Previous installs keep their own history.
 
 ## Список примеров
 
@@ -47,11 +63,11 @@ On pause, choose “Прервать” and confirm to discard the current attem
 
 ## Сборка
 
-Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.timingpreview --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
+Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkpreview --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.5 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.6 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.5 отдельный идентификатор dev.tunyaa.tablepreview.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.6 отдельный идентификатор dev.tunyaa.inkpreview.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 

@@ -136,7 +136,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       pause();
-    } else if (attempt!.mode == AnswerMode.choice) {
+    } else if (attempt!.mode != AnswerMode.keyboard) {
       return true;
     } else if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
@@ -181,7 +181,11 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       tick.cancel();
       setState(() => screen = Screen.play);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || screen != Screen.play || attempt!.correcting) return;
+        if (!mounted ||
+            screen != Screen.play ||
+            attempt!.correcting ||
+            attempt!.reviewing)
+          return;
         base = attempt!.elapsed;
         watch
           ..reset()
@@ -224,7 +228,17 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       a.input = key;
       key = '↵';
     }
-    if (key != '↵') {
+    if (a.handwritten) {
+      if (key == 'next') {
+        if (!a.submitInk()) return;
+        if (a.reviewing) {
+          timer?.cancel();
+          watch.stop();
+        }
+      } else if (key == 'confirm') {
+        if (!a.confirmReview()) return;
+      }
+    } else if (key != '↵') {
       a.edit(key);
     } else {
       final submitted = a.input;
@@ -243,14 +257,14 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         timer?.cancel();
         watch.stop();
       }
-      if (a.done) {
-        result = a.summary(DateTime.now(), recordFor(history, a.level));
-        history.insert(0, result!);
-        pending = result;
-        attempt = null;
-        fromHistory = false;
-        screen = Screen.result;
-      }
+    }
+    if (a.done) {
+      result = a.summary(DateTime.now(), recordFor(history, a.level));
+      history.insert(0, result!);
+      pending = result;
+      attempt = null;
+      fromHistory = false;
+      screen = Screen.result;
     }
     setState(() {});
     save();
@@ -311,7 +325,18 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       back,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
-    Screen.play => Play(attempt!, mistake, input, pause, display),
+    Screen.play =>
+      attempt!.reviewing
+          ? Review(attempt!, input, pause)
+          : Play(
+              attempt!,
+              mistake,
+              input,
+              pause,
+              attempt!.handwritten && attempt!.correcting
+                  ? DisplayMode.table
+                  : display,
+            ),
     Screen.history => History(
       history,
       (row) => setState(() {
@@ -327,7 +352,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Тренировка мозга',
+    title: 'MindKata',
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
       scaffoldBackgroundColor: paper,
