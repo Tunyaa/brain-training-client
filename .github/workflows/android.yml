@@ -27,9 +27,9 @@ jobs:
       - run: flutter test --reporter expanded
       - name: Generate Android host
         run: |
-          flutter create --platforms=android --org dev.tunyaa.timingpreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
+          flutter create --platforms=android --org dev.tunyaa.inkpreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
-          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга · 5"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="brain_training"/android:label="MindKata"/' android/app/src/main/AndroidManifest.xml
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
@@ -64,5 +64,5 @@ jobs:
             fi
           fi
           gh release create "$tag" brain-training.apk --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "100 примеров · $tag" \
-            --notes "Отсчёт 1,5 с. На паузе можно сбросить попытку и открыть настройки. Ошибки считаются отдельно, время без штрафов. У alpha.5 отдельная установка и история. Временная тестовая подпись."
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · 100 примеров · $tag" \
+            --notes "Рукописный ввод во всех трёх видах, самопроверка и повтор только отмеченных примеров. Анализ и тесты Flutter пройдены. На телефоне проверьте продолжение незаконченной записи и возврат к отметкам после паузы. У alpha.6 отдельная установка и история. Временная тестовая подпись."

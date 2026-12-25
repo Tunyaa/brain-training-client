@@ -1,0 +1,300 @@
+part of 'views.dart';
+
+class WritingPad extends StatefulWidget {
+  const WritingPad(this.a, this.input, {super.key});
+  final Attempt a;
+  final ValueChanged<String> input;
+  @override
+  State<WritingPad> createState() => _WritingPadState();
+}
+
+class _WritingPadState extends State<WritingPad> {
+  int? pointer;
+  Drawing get strokes => widget.a.draft;
+
+  void point(PointerEvent e, Size size) {
+    if (e.pointer != pointer) return;
+    final p = e.localPosition;
+    int scale(double value, double extent) =>
+        (value / extent * 1000).round().clamp(0, 1000).toInt();
+    final x = scale(p.dx, size.width);
+    final y = scale(p.dy, size.height);
+    final stroke = strokes.last;
+    if (stroke.isNotEmpty && stroke[stroke.length - 2] == x && stroke.last == y)
+      return;
+    setState(() => stroke.addAll([x, y]));
+  }
+
+  void end(PointerEvent e) {
+    if (pointer != e.pointer) return;
+    setState(() => pointer = null);
+    widget.input('save');
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: 2.7,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: pine, width: 1.5),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: LayoutBuilder(
+                  builder: (_, box) => Listener(
+                    key: const ValueKey('writing-pad'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) {
+                      if (pointer != null) return;
+                      pointer = e.pointer;
+                      strokes.add([]);
+                      point(e, box.biggest);
+                    },
+                    onPointerMove: (e) => point(e, box.biggest),
+                    onPointerUp: end,
+                    onPointerCancel: end,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: StrokePainter(strokes),
+                        child: Center(
+                          child: strokes.isEmpty
+                              ? Text(
+                                  'Напишите ответ',
+                                  style: type(16, muted, FontWeight.w400),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      small,
+      Row(
+        children: [
+          Expanded(
+            child: button(
+              'Очистить',
+              strokes.isEmpty || pointer != null
+                  ? null
+                  : () {
+                      setState(strokes.clear);
+                      widget.input('save');
+                    },
+              light: true,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: button(
+              'Далее',
+              strokes.isEmpty || pointer != null
+                  ? null
+                  : () => widget.input('next'),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class StrokePainter extends CustomPainter {
+  StrokePainter(this.ink);
+  final Drawing ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final brush = Paint()
+      ..color = pine
+      ..strokeWidth = (size.height * .026).clamp(1.6, 4.0).toDouble()
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (final s in ink) {
+      if (s.length < 2) continue;
+      Offset at(int i) =>
+          Offset(s[i] * size.width / 1000, s[i + 1] * size.height / 1000);
+      final start = at(0);
+      if (s.length == 2) {
+        canvas.drawCircle(start, brush.strokeWidth / 2, Paint()..color = pine);
+        continue;
+      }
+      final path = Path()..moveTo(start.dx, start.dy);
+      for (var i = 2; i < s.length; i += 2) {
+        final next = at(i);
+        path.lineTo(next.dx, next.dy);
+      }
+      canvas.drawPath(path, brush);
+    }
+  }
+
+  @override
+  bool shouldRepaint(StrokePainter oldDelegate) => true;
+}
+
+class Review extends StatelessWidget {
+  const Review(this.a, this.input, this.pause, {super.key});
+  final Attempt a;
+  final ValueChanged<String> input;
+  final VoidCallback pause;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = a.reviewPage;
+    final start = page * Attempt.pageSize;
+    final last = page + 1 == a.reviewPages;
+    void changePage(int delta) {
+      a.reviewPage += delta;
+      input('save');
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Самопроверка', style: type(22)),
+                ),
+              ),
+              Column(
+                children: [
+                  Text(clock(a.total), style: type(20)),
+                  Text('Ошибки: ${a.errors}', style: type(13, muted)),
+                ],
+              ),
+              IconButton(
+                onPressed: pause,
+                tooltip: 'Пауза',
+                enableFeedback: false,
+                icon: const Icon(Icons.pause_rounded, color: pine),
+              ),
+            ],
+          ),
+          Text(
+            'Нажмите на неверные ответы',
+            style: type(15, muted, FontWeight.w400),
+          ),
+          small,
+          Expanded(
+            child: ListView(
+              key: ValueKey(page),
+              children: [
+                for (
+                  int i = start;
+                  i < start + Attempt.pageSize && i < a.passLength;
+                  i++
+                )
+                  entry(i),
+              ],
+            ),
+          ),
+          line('Отмечено: ${a.marks.length}', '${page + 1} / ${a.reviewPages}'),
+          Row(
+            children: [
+              if (page > 0) ...[
+                IconButton(
+                  tooltip: 'Предыдущая страница',
+                  enableFeedback: false,
+                  onPressed: () => changePage(-1),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: button(
+                  last ? 'Подтвердить проверку' : 'Далее',
+                  last ? () => input('confirm') : () => changePage(1),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget entry(int i) {
+    final task = a.passTask(i);
+    final marked = a.marks.contains(task.number);
+    final expression = task.expression;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Semantics(
+        selected: marked,
+        button: true,
+        child: Material(
+          color: marked ? const Color(0xffffdfda) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: ValueKey('review-${task.number}'),
+            enableFeedback: false,
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              a.toggleMark(task.number);
+              input('save');
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '№ ${task.number}',
+                        style: type(14, marked ? red : muted),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '${expression.text} = ${expression.answer}'
+                                .replaceAll('-', '−'),
+                            style: type(18),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        marked ? Icons.cancel_rounded : Icons.circle_outlined,
+                        color: marked ? red : muted,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                  Center(
+                    child: SizedBox(
+                      width: 135,
+                      height: 50,
+                      child: CustomPaint(
+                        painter: StrokePainter(a.drawingAt(i)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

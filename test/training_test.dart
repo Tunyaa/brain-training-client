@@ -48,6 +48,198 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  Attempt written(int count, {Level level = Level.one}) {
+    final a = Attempt(
+      level,
+      DateTime.now(),
+      false,
+      generate(level, random: Random(61)),
+      mode: AnswerMode.handwriting,
+    );
+    for (var i = 0; i < count; i++) {
+      a.draft.add([i, 0, 500, 700]);
+      a.submitInk();
+    }
+    return a;
+  }
+
+  test(
+    'SQLite restores strokes and review, then stores only the summary',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('mindkata_ink_');
+      final path = '${dir.path}/ink.db';
+      var db = await LocalData.open(path: path);
+      addTearDown(() async {
+        await db.db.close();
+        await dir.delete(recursive: true);
+      });
+      var a = written(99)..elapsed = 160000;
+      expect(a.submitInk(), isFalse);
+      a.draft.add([200, 100, 200, 700]);
+      await db.save(Level.one, a, mode: a.mode);
+      await db.db.close();
+      db = await LocalData.open(path: path);
+      a = db.draft!;
+      expect(a.current.number, 100);
+      expect(a.draft.single, [200, 100, 200, 700]);
+      a.draft.add([600, 100, 600, 700]);
+      expect(a.submitInk(), isTrue);
+      expect(a.reviewing, isTrue);
+      expect(a.drawingAt(99), hasLength(2));
+      expect(a.confirmReview(), isFalse);
+      a.reviewPage = 19;
+      a.toggleMark(96);
+      a.reviewPage = 1;
+      a.toggleMark(7);
+      a.reviewPage = 16;
+      a.toggleMark(84);
+      await db.save(Level.one, a, mode: a.mode);
+      await db.db.close();
+      db = await LocalData.open(path: path);
+      a = db.draft!;
+      expect(a.reviewPage, 16);
+      expect(a.marks, {7, 84, 96});
+      expect(a.errors, 0);
+      expect(db.history, isEmpty);
+      a.toggleMark(84);
+      a.reviewPage = 19;
+      expect(a.confirmReview(), isTrue);
+      expect(a.confirmReview(), isFalse);
+      expect(a.current.number, 7);
+      expect(a.errors, 2);
+      for (final n in [7, 96]) {
+        expect(a.current.number, n);
+        a.draft.add([n, n]);
+        a.submitInk();
+      }
+      expect(a.drawingAt(1).single, [96, 96]);
+      a.toggleMark(96);
+      a.confirmReview();
+      expect(a.passLength, 1);
+      expect(a.current.number, 96);
+      a.draft.add([3, 5]);
+      a.submitInk();
+      a.confirmReview();
+      expect(a.drawings, isEmpty);
+      final result = a.summary(DateTime.now(), null);
+      expect(result['accuracy'], 98);
+      expect(result['errors'], 3);
+      expect(result['total'], 160000);
+      await db.save(Level.one, null, result: result, mode: a.mode);
+      await db.db.close();
+      db = await LocalData.open(path: path);
+      expect(db.draft, isNull);
+      expect(db.history.single, result);
+      for (final key in ['drawings', 'tasks', 'draft', 'answers']) {
+        expect(db.history.single.containsKey(key), isFalse);
+      }
+    },
+  );
+
+  for (final display in DisplayMode.values) {
+    testWidgets('Handwriting: ${display.name}, all levels, explicit submit', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      for (final level in Level.values) {
+        final a = written(99, level: level);
+        final memory = Memory();
+        await t.pumpWidget(
+          Training(
+            memory,
+            level,
+            a,
+            [],
+            mode: a.mode,
+            display: display,
+            key: ValueKey(level),
+          ),
+        );
+        await t.scrollUntilVisible(find.text('Продолжить'), 80);
+        await t.tap(find.text('Продолжить'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1500));
+        final pad = find.byKey(const ValueKey('writing-pad'));
+        await t.tap(find.text('Далее'));
+        await t.pump();
+        expect(a.current.number, 100);
+        await t.drag(pad, const Offset(12, 20));
+        await t.pump();
+        await t.tap(find.text('Очистить'));
+        await t.pump();
+        expect(a.draft, isEmpty);
+        await t.drag(pad, const Offset(18, 18));
+        await t.pump(const Duration(seconds: 2));
+        await t.drag(pad, const Offset(-16, -20));
+        await t.pump();
+        expect(a.draft, hasLength(2));
+        expect(a.reviewing, isFalse);
+        await t.tap(find.text('Далее'));
+        await t.pumpAndSettle();
+        expect(find.text('Самопроверка'), findsOneWidget);
+        expect(memory.saved, isNull);
+        final frozen = a.elapsed;
+        await t.tap(find.byKey(const ValueKey('review-1')));
+        await t.pump();
+        await t.tap(find.text('Далее'));
+        await t.pump();
+        await t.tap(find.byTooltip('Предыдущая страница'));
+        await t.pump();
+        expect(a.marks, {1});
+        expect(a.elapsed, frozen);
+        await t.tap(find.byTooltip('Пауза'));
+        await t.pumpAndSettle();
+        expect(memory.draft!.reviewing, isTrue);
+      }
+    });
+  }
+
+  testWidgets('Review ends in a correction table and a single result', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final a = written(100)..elapsed = 160000;
+    final memory = Memory();
+    await t.pumpWidget(Training(memory, Level.one, a, [], mode: a.mode));
+    await t.tap(find.text('Продолжить'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1500));
+    await t.tap(find.byKey(const ValueKey('review-2')));
+    await t.pump();
+    for (var page = 1; page < 20; page++) {
+      await t.tap(find.text('Далее'));
+      await t.pumpAndSettle();
+      expect(a.reviewPage, page);
+    }
+    expect(find.byKey(const ValueKey('review-100')), findsOneWidget);
+    await t.tap(find.text('Подтвердить проверку'));
+    await t.pumpAndSettle();
+    expect(find.byType(TaskTable), findsOneWidget);
+    expect(find.byKey(const ValueKey('cell-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cell-1')), findsNothing);
+    await t.drag(
+      find.byKey(const ValueKey('writing-pad')),
+      const Offset(5, 20),
+    );
+    await t.pump();
+    await t.tap(find.text('Далее'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Подтвердить проверку'));
+    await t.pumpAndSettle();
+    expect(memory.saved!['total'], 160000);
+    expect(memory.saved!['accuracy'], 99);
+    expect(memory.saved!['errors'], 1);
+    expect(memory.draft, isNull);
+    expect(a.drawings, isEmpty);
+    expect(find.text('02:40'), findsOneWidget);
+  });
+
   testWidgets('Cancel or discard a paused attempt', (t) async {
     final store = Memory();
     final a = hundred()..elapsed = 9000;
@@ -139,7 +331,7 @@ void main() {
     expect(a.total, 0);
   });
 
-  for (final mode in AnswerMode.values) {
+  for (final mode in [AnswerMode.keyboard, AnswerMode.choice]) {
     testWidgets('Таблица на телефоне: пять уровней, ${mode.name}', (t) async {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.resetPhysicalSize);
