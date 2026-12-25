@@ -1,6 +1,6 @@
 # Тренировка мозга
 
-«100 примеров» · Android · 0.1.0-alpha.4 · изменения по спецификации 0.61
+«100 примеров» · Android · 0.1.0-alpha.5 · изменения по спецификации 0.61
 
 На паузе нажмите «Прервать», затем «Сбросить попытку». Откроются настройки новой сотни. Отмена сохраняет прогресс. Отсчёт при старте и продолжении занимает 1,5 секунды. Ошибки считаются отдельно и не увеличивают время.
 
@@ -47,11 +47,11 @@ On pause, choose “Прервать” and confirm to discard the current attem
 
 ## Сборка
 
-Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.tablepreview --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
+Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.timingpreview --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. Для тега v0.1.0-alpha.4 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.5 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.4 отдельный идентификатор dev.tunyaa.tablepreview.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.5 отдельный идентификатор dev.tunyaa.tablepreview.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 
