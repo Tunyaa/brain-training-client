@@ -6,8 +6,10 @@ import 'package:brain_training/hundred/attempt.dart';
 import 'package:brain_training/hundred/generator.dart';
 import 'package:brain_training/main.dart';
 import 'package:brain_training/storage.dart';
+import 'package:brain_training/views.dart' show TaskTable;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show ValueKey, Semantics;
+import 'package:flutter/widgets.dart'
+    show ValueKey, Semantics, Directionality, TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -43,6 +45,130 @@ class Memory implements Storage {
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  Finder cell(int n) => find.byKey(ValueKey('cell-$n'));
+
+  testWidgets('Таблица: № 20 → 21 и № 60 → 61 после ошибки', (t) async {
+    t.view.physicalSize = const Size(520, 920);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final a = hundred();
+    Future<void> draw() => t.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: TaskTable(a)),
+    );
+    for (final n in [20, 60]) {
+      while (a.current.number < n) {
+        answer(a, 0);
+      }
+      await draw();
+      expect(t.widget<Semantics>(cell(n)).properties.selected, isTrue);
+      final before = t.getCenter(cell(n));
+      answer(a, 1);
+      await draw();
+      final after = t.getCenter(cell(n + 1));
+      expect(after.dx, greaterThan(before.dx));
+      expect(after.dy, lessThan(before.dy));
+      expect(t.widget<Semantics>(cell(n + 1)).properties.selected, isTrue);
+    }
+    expect(a.errors, 2);
+    expect(cell(1), findsNothing);
+  });
+
+  test('Таблица исправлений хранит номера и позиции при восстановлении', () {
+    var a = hundred();
+    for (var n = 1; n <= 100; n++) {
+      answer(a, [7, 42, 96].contains(n) ? 1 : 0);
+    }
+    answer(a, 1);
+    a = Attempt.restore(jsonDecode(jsonEncode(a.toJson())));
+    expect(a.passPosition, 1);
+    expect(a.passLength, 3);
+    expect(a.passTask(0).number, 7);
+    expect(a.passAnswer(0), 1);
+    expect(a.passAnswer(1), isNull);
+    expect(a.current.number, 42);
+    answer(a, 0);
+    answer(a, 0);
+    expect(a.passLength, 1);
+    expect(a.passPosition, 0);
+    expect(a.current.number, 7);
+    expect(a.passAnswer(0), isNull);
+    answer(a, 0);
+    expect(a.done, isTrue);
+    expect(a.total, 20000);
+  });
+
+  for (final mode in AnswerMode.values) {
+    testWidgets('Таблица на телефоне: пять уровней, ${mode.name}', (t) async {
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      for (final level in Level.values) {
+        t.view.physicalSize = const Size(320, 568);
+        final a = Attempt(
+          level,
+          DateTime.now(),
+          false,
+          generate(level, random: Random(45)),
+          mode: mode,
+        );
+        for (var i = 0; i < 60; i++) {
+          answer(a, a.current.expression.answer);
+        }
+        await t.pumpWidget(
+          Training(
+            Memory(),
+            level,
+            a,
+            [],
+            mode: mode,
+            display: DisplayMode.table,
+            key: ValueKey(level),
+          ),
+        );
+        await t.scrollUntilVisible(find.text('Продолжить'), 80);
+        await t.tap(find.text('Продолжить'));
+        await t.pump();
+        expect(cell(61), findsNothing);
+        await t.pump(const Duration(seconds: 3));
+        expect(cell(61).hitTestable(), findsOneWidget);
+        await t.tap(cell(62));
+        expect(a.current.number, 61);
+        if (mode == AnswerMode.keyboard) {
+          await t.tap(find.text('−'));
+          await t.pump();
+        }
+        final options = a.options;
+        t.view.physicalSize = const Size(412, 880);
+        await t.pump();
+        expect(t.widget<Semantics>(cell(61)).properties.selected, isTrue);
+        if (mode == AnswerMode.keyboard) {
+          expect(
+            find.descendant(of: cell(61), matching: find.text('= −')),
+            findsOneWidget,
+          );
+          await t.tap(find.text('0'));
+          await t.pump();
+          await t.tap(find.bySemanticsLabel('Подтвердить ответ'));
+        } else {
+          expect(a.options, options);
+          await t.tap(
+            find
+                .text(
+                  a.current.expression.answer.toString().replaceFirst('-', '−'),
+                )
+                .last,
+          );
+        }
+        await t.pump();
+        expect(a.current.number, 62);
+        expect(t.widget<Semantics>(cell(62)).properties.selected, isTrue);
+        await t.tap(find.byTooltip('Пауза'));
+        await t.pumpAndSettle();
+      }
+    });
+  }
 
   testWidgets('Список: переход 60 → 61, прокрутка, пауза и ввод', (t) async {
     t.view.physicalSize = const Size(360, 800);

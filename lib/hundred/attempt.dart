@@ -3,7 +3,8 @@ import 'generator.dart';
 
 enum DisplayMode {
   single('По одному'),
-  list('Списком');
+  list('Списком'),
+  table('Таблицей');
 
   const DisplayMode(this.label);
   final String label;
@@ -77,6 +78,15 @@ class Attempt {
   final List<Task> tasks;
   final List<int> queue;
   final List<int> answers = [];
+  // Rebuilt by confirm() when replaying a draft. The queue also contains
+  // retries for the next pass, so it cannot determine stable cell positions.
+  List<int> _pass = List.generate(100, (i) => i, growable: false);
+  int _passStart = 0;
+  int get passPosition => answers.length - _passStart;
+  int get passLength => _pass.length;
+  Task passTask(int position) => tasks[_pass[position]];
+  int? passAnswer(int position) =>
+      position < passPosition ? answers[_passStart + position] : null;
   int errors = 0;
   int firstErrors = 0;
   int elapsed = 0;
@@ -110,6 +120,10 @@ class Attempt {
       queue.add(index);
     }
     answers.add(value);
+    if (passPosition == _pass.length) {
+      _passStart = answers.length;
+      _pass = List.unmodifiable(queue);
+    }
     _options = null;
     input = '';
     return correct;

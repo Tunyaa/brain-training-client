@@ -27,9 +27,9 @@ jobs:
       - run: flutter test --reporter expanded
       - name: Generate Android host
         run: |
-          flutter create --platforms=android --org dev.tunyaa.listpreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
+          flutter create --platforms=android --org dev.tunyaa.tablepreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
-          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга · 3"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга · 4"/' android/app/src/main/AndroidManifest.xml
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
