@@ -27,9 +27,9 @@ jobs:
       - run: flutter test --reporter expanded
       - name: Generate Android host
         run: |
-          flutter create --platforms=android --org dev.tunyaa.inkhistory --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
+          flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
-          sed -i 's/android:label="brain_training"/android:label="MindKata · 7"/' android/app/src/main/AndroidManifest.xml
+          python3 tool/install_ink.py
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
@@ -65,4 +65,4 @@ jobs:
           fi
           gh release create "$tag" brain-training.apk --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "MindKata · 100 примеров · $tag" \
-            --notes "Во всех трёх видах после «Далее» видна рукописная запись. Анализ и тесты Flutter пройдены. Проверьте читаемость записи после паузы и при исправлениях. Самопроверка после № 100. Распознавание тестируется отдельно в Ink Lab. Отдельная установка и история, временная тестовая подпись."
+            --notes "Почерк · автопроверка. В настройках загрузите модель, напишите ответы и проверьте спорные записи. Есть ручная самопроверка. Отдельная установка и история, временная тестовая подпись."

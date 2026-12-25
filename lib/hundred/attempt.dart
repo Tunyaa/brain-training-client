@@ -13,7 +13,8 @@ enum DisplayMode {
 enum AnswerMode {
   keyboard('Цифровая клавиатура'),
   choice('Выбор из трёх'),
-  handwriting('Рукописный ввод');
+  handwriting('Рукописный ввод'),
+  recognition('Почерк · автопроверка');
 
   const AnswerMode(this.label);
   final String label;
@@ -89,14 +90,35 @@ class Attempt {
   // retries for the next pass, so it cannot determine stable cell positions.
   List<int> _pass = List.generate(100, (i) => i, growable: false);
   int _passStart = 0;
-  bool get handwritten => mode == AnswerMode.handwriting;
+  bool get automatic => mode == AnswerMode.recognition;
+  bool get handwritten => mode == AnswerMode.handwriting || automatic;
+
+  // Per-pass results keyed by position. Separate from editable review marks.
+  final Map<int, String> readings = {};
+  final Set<int> inFlight = {};
+  bool get waiting => automatic && readings.length < passPosition;
+  List<int> get reviewRows => [
+    for (var i = 0; i < passLength; i++)
+      if (!automatic || int.tryParse(readings[i] ?? '') != passTask(i).expression.answer) i,
+  ];
+
+  bool receive(int offset, int i, String value) {
+    if (!automatic || done || offset != _passStart || i < 0 ||
+        i >= passPosition || readings.containsKey(i)) return false;
+    readings[i] = value;
+    inFlight.remove(i);
+    final task = passTask(i);
+    if (int.tryParse(value) != task.expression.answer) marks.add(task.number);
+    return true;
+  }
   final List<Drawing> drawings = [];
   Drawing draft = [];
   final Set<int> marks = {};
   int reviewPage = 0;
   static const pageSize = 5;
   bool get reviewing => handwritten && !done && passPosition == passLength;
-  int get reviewPages => (passLength + pageSize - 1) ~/ pageSize;
+  int get reviewPages => waiting ? 1 :
+      max(1, (reviewRows.length + pageSize - 1) ~/ pageSize);
   int get submitted => handwritten ? drawings.length : answers.length;
   int get passPosition => submitted - _passStart;
   int get passLength => _pass.length;
@@ -132,7 +154,7 @@ class Attempt {
   }
 
   bool confirmReview() {
-    if (!reviewing || reviewPage != reviewPages - 1) return false;
+    if (!reviewing || waiting || reviewPage != reviewPages - 1) return false;
     if (!correcting) firstErrors = marks.length;
     errors += marks.length;
     queue
@@ -142,6 +164,8 @@ class Attempt {
     _passStart = submitted;
     reviewPage = 0;
     marks.clear();
+    readings.clear();
+    inFlight.clear();
     if (done) {
       drawings.clear();
       _passStart = 0;
@@ -188,6 +212,7 @@ class Attempt {
     'mode': mode.name,
     if (handwritten) ...{
       'drawings': drawings,
+      if (automatic) 'readings': {for (final e in readings.entries) e.key.toString(): e.value},
       'draft': draft,
       'pass': _pass,
       'passStart': _passStart,
@@ -232,6 +257,12 @@ class Attempt {
         ..addAll(a._pass);
       a._passStart = data['passStart'];
       a.reviewPage = data['page'];
+      if (a.automatic) {
+        final map = Map<String, String>.from(data['readings'] ?? {});
+        for (final entry in map.entries) {
+          a.readings[int.parse(entry.key)] = entry.value;
+        }
+      }
       a.marks.addAll(List<int>.from(data['marks']));
       a.errors = data['errors'];
       a.firstErrors = data['firstErrors'];

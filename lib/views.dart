@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'ink_reader.dart';
 
 import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
@@ -179,7 +181,8 @@ class Home extends StatelessWidget {
             ),
             Text(
               a.reviewing
-                  ? 'Самопроверка · ${a.reviewPage + 1} / ${a.reviewPages}'
+                  ? a.waiting ? 'Проверка записей'
+                  : '${a.automatic ? "Разбор" : "Самопроверка"} · ${a.reviewPage + 1} / ${a.reviewPages}'
                   : '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
             ),
@@ -279,7 +282,9 @@ class Settings extends StatelessWidget {
           style: type(16, muted),
         ),
       Text('Способ ответа', style: type(18)),
-      for (final m in AnswerMode.values) ...[
+      for (final m in AnswerMode.values)
+        if (m != AnswerMode.recognition ||
+            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) ...[
         small,
         ListTile(
           enableFeedback: false,
@@ -292,7 +297,16 @@ class Settings extends StatelessWidget {
             mode == m ? Icons.check_circle : Icons.circle_outlined,
             color: pine,
           ),
-          onTap: () => changeMode(m),
+          onTap: () async {
+            if (m == AnswerMode.recognition) {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (_) => const ModelSetup(),
+              );
+              if (!context.mounted || ok != true) return;
+            }
+            changeMode(m);
+          },
         ),
       ],
       gap,
@@ -514,8 +528,8 @@ class Play extends StatelessWidget {
           ),
         ),
         if (a.handwritten) ...[
-          Expanded(
-            flex: display == DisplayMode.single ? 6 : 8,
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height / 3 + 62,
             child: WritingPad(a, input, key: ValueKey(a.submitted)),
           ),
         ] else if (a.mode == AnswerMode.choice) ...[

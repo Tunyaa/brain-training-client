@@ -18,7 +18,8 @@ class _WritingPadState extends State<WritingPad> {
     int scale(double value, double extent) =>
         (value / extent * 1000).round().clamp(0, 1000).toInt();
     final x = scale(p.dx, size.width);
-    final y = scale(p.dy, size.height);
+    // Use a common scale for both axes so the recognizer sees the original proportions.
+    final y = (p.dy.clamp(0, size.height) * 2700 / size.width).round();
     final stroke = strokes.last;
     if (stroke.isNotEmpty && stroke[stroke.length - 2] == x && stroke.last == y)
       return;
@@ -36,8 +37,7 @@ class _WritingPadState extends State<WritingPad> {
     children: [
       Expanded(
         child: Center(
-          child: AspectRatio(
-            aspectRatio: 2.7,
+          child: SizedBox.expand(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -62,14 +62,6 @@ class _WritingPadState extends State<WritingPad> {
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: StrokePainter(strokes),
-                        child: Center(
-                          child: strokes.isEmpty
-                              ? Text(
-                                  'Напишите ответ',
-                                  style: type(16, muted, FontWeight.w400),
-                                )
-                              : null,
-                        ),
                       ),
                     ),
                   ),
@@ -135,7 +127,7 @@ class StrokePainter extends CustomPainter {
     // Fit only the saved ink. Keep live input in the pad's coordinate space.
     Offset map(double x, double y) => Offset(
       x * (fitInk ? 2.7 : size.width / 1000),
-      y * (fitInk ? 1 : size.height / 1000),
+      y * (fitInk ? 1 : size.width / 2700),
     );
     var center = Offset.zero;
     var scale = 1.0;
@@ -194,6 +186,23 @@ class Review extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (a.waiting || (a.automatic && a.reviewRows.isEmpty)) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(clock(a.total), style: type(22)),
+            gap,
+            Text('Проверяем записи…', style: type(19)),
+            small,
+            Text('${a.readings.length} из ${a.passLength}', style: type(15)),
+            gap,
+            button('Пауза', pause, light: true),
+          ],
+        ),
+      );
+    }
+    final rows = a.reviewRows;
     final page = a.reviewPage;
     final start = page * Attempt.pageSize;
     final last = page + 1 == a.reviewPages;
@@ -213,7 +222,7 @@ class Review extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text('Самопроверка', style: type(22)),
+                  child: Text(a.automatic ? 'Разбор ответов' : 'Самопроверка', style: type(22)),
                 ),
               ),
               Column(
@@ -231,7 +240,9 @@ class Review extends StatelessWidget {
             ],
           ),
           Text(
-            'Нажмите на неверные ответы',
+            a.automatic
+                ? 'Если написано верно, нажмите на запись, чтобы снять ошибку.'
+                : 'Нажмите на неверные ответы',
             style: type(15, muted, FontWeight.w400),
           ),
           small,
@@ -241,10 +252,10 @@ class Review extends StatelessWidget {
               children: [
                 for (
                   int i = start;
-                  i < start + Attempt.pageSize && i < a.passLength;
+                  i < start + Attempt.pageSize && i < rows.length;
                   i++
                 )
-                  entry(i),
+                  entry(rows[i]),
               ],
             ),
           ),
@@ -323,6 +334,11 @@ class Review extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (a.automatic)
+                    Text(
+                      'Прочитано: ${a.readings[i]}',
+                      style: type(15, marked ? red : muted),
+                    ),
                   Center(
                     child: SizedBox(
                       width: 135,
@@ -340,4 +356,64 @@ class Review extends StatelessWidget {
       ),
     );
   }
+}
+
+class ModelSetup extends StatefulWidget {
+  const ModelSetup({super.key});
+  @override
+  State<ModelSetup> createState() => _ModelSetupState();
+}
+
+class _ModelSetupState extends State<ModelSetup> {
+  bool loading = true;
+  bool downloading = false;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    prepare(false);
+  }
+
+  Future<void> prepare(bool download) async {
+    if (download) {
+      setState(() {
+        loading = true;
+        downloading = true;
+      });
+    }
+    final ok = await InkReader.prepare(download: download);
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        loading = false;
+        failed = download;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Проверка почерка'),
+    content: Text(
+      loading
+          ? downloading ? 'Загружаем модель…' : 'Проверяем модель…'
+          : failed
+          ? 'Не удалось загрузить модель. Проверьте сеть или выберите «Рукописный ввод» для самопроверки.'
+          : 'Один раз загрузите модель через интернет. Затем можно тренироваться без сети.',
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Отмена'),
+      ),
+      if (!loading)
+        FilledButton(
+          onPressed: () => prepare(true),
+          child: Text(failed ? 'Повторить' : 'Загрузить модель'),
+        ),
+    ],
+  );
 }
