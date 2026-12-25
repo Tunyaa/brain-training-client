@@ -159,12 +159,11 @@ class Home extends StatelessWidget {
           ),
           SizedBox(height: compact ? 8 : 24),
           if (a == null) ...[
-            Text(
-              display == DisplayMode.single
-                  ? 'По одному примеру'
-                  : 'Список примеров',
-              style: type(17),
-            ),
+            Text(switch (display) {
+              DisplayMode.single => 'По одному примеру',
+              DisplayMode.list => 'Список примеров',
+              DisplayMode.table => 'Таблица примеров',
+            }, style: type(17)),
             Text(mode.label, style: type(16, muted, FontWeight.w400)),
           ] else ...[
             FittedBox(
@@ -261,10 +260,22 @@ class Settings extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: button(
-                  d.label,
-                  () => changeDisplay(d),
-                  light: display != d,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    enableFeedback: false,
+                    minimumSize: const Size(0, 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    backgroundColor: display == d ? pine : mint,
+                    foregroundColor: display == d ? Colors.white : ink,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  onPressed: () => changeDisplay(d),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(d.label, style: const TextStyle(fontSize: 16)),
+                  ),
                 ),
               ),
             ),
@@ -371,7 +382,12 @@ class Play extends StatelessWidget {
           minHeight: 6,
           borderRadius: BorderRadius.circular(5),
         ),
-        if (display == DisplayMode.list)
+        if (display == DisplayMode.table)
+          Expanded(
+            flex: a.mode == AnswerMode.keyboard ? 10 : 9,
+            child: TaskTable(a),
+          )
+        else if (display == DisplayMode.list)
           Expanded(
             flex: a.mode == AnswerMode.keyboard ? 10 : 9,
             child: TaskList(a, a.answers.length, key: ValueKey(a.correcting)),
@@ -407,7 +423,16 @@ class Play extends StatelessWidget {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
               child: mistake == null
-                  ? const SizedBox.shrink()
+                  ? display == DisplayMode.table &&
+                            a.level.index >= Level.three.index
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              a.current.expression.text,
+                              style: type(22),
+                            ),
+                          )
+                        : const SizedBox.shrink()
                   : Container(
                       key: ValueKey(a.errors),
                       padding: const EdgeInsets.symmetric(
@@ -470,6 +495,126 @@ class Play extends StatelessWidget {
       ],
     ),
   );
+}
+
+class TaskTable extends StatelessWidget {
+  const TaskTable(this.a, {super.key});
+  final Attempt a;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      final long = a.level.index >= Level.three.index;
+      final rows = (box.maxHeight / (long ? 62 : 46))
+          .floor()
+          .clamp(1, 20)
+          .toInt();
+      final capacity = rows * 2;
+      final start = a.passPosition ~/ capacity * capacity;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var col = 0; col < 2; col++)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var row = 0; row < rows; row++)
+                    Expanded(child: cell(start + col * rows + row, long)),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget cell(int i, bool long) {
+    if (i >= a.passLength) return const SizedBox.shrink();
+    final task = a.passTask(i);
+    final selected = i == a.passPosition;
+    final reply = a.passAnswer(i);
+    final wrong = reply != null && reply != task.expression.answer;
+    final textColor = selected
+        ? Colors.white
+        : wrong
+        ? red
+        : reply != null
+        ? muted
+        : ink;
+    final value =
+        reply?.toString() ?? (selected && a.input.isNotEmpty ? a.input : '?');
+    final number = Text(
+      '№${task.number}',
+      style: type(12, selected ? Colors.white : muted),
+    );
+    final expression = Text(task.expression.text, style: type(18, textColor));
+    final answer = Text(
+      '= ${value.replaceFirst('-', '−')}',
+      style: type(18, textColor),
+    );
+    return Semantics(
+      key: ValueKey('cell-${task.number}'),
+      selected: selected,
+      child: Container(
+        margin: const EdgeInsets.all(2),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: selected
+              ? pine
+              : wrong
+              ? const Color(0xffffdfda)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: long
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: expression,
+                    ),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        number,
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: answer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  number,
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          expression,
+                          const SizedBox(width: 4),
+                          answer,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 // Snapshot the active position separately: Attempt is mutated in place.
