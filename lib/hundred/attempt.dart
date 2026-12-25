@@ -95,7 +95,7 @@ class Attempt {
   bool get done => queue.isEmpty;
   bool get correcting => answers.length >= 100;
   Task get current => tasks[queue.first];
-  int get total => elapsed + errors * 5000;
+  int get total => elapsed;
   bool resumable(DateTime now) => day(now) == day(started);
 
   void edit(String key) {

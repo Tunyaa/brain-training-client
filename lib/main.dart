@@ -173,7 +173,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       counter = 3;
       screen = Screen.countdown;
     });
-    timer = Timer.periodic(const Duration(seconds: 1), (tick) {
+    timer = Timer.periodic(const Duration(milliseconds: 500), (tick) {
       if (--counter > 0) {
         setState(() {});
         return;
@@ -234,7 +234,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       feedback?.cancel();
       mistake = null;
       if (!correct) {
-        mistake = '№ $number  ·  $submitted     +5 сек.';
+        mistake = '№ $number  ·  $submitted   ·   Ошибка';
         feedback = Timer(const Duration(milliseconds: 1100), () {
           setState(() => mistake = null);
         });
@@ -277,6 +277,14 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       completedToday,
       history,
       start,
+      () {
+        if (attempt == null || screen != Screen.home) return;
+        setState(() {
+          attempt = null;
+          screen = Screen.settings;
+        });
+        save();
+      },
       () => setState(() => screen = Screen.settings),
       () => setState(() => screen = Screen.history),
     ),

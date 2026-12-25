@@ -93,6 +93,7 @@ class Home extends StatelessWidget {
     this.finished,
     this.history,
     this.start,
+    this.discard,
     this.settings,
     this.log, {
     super.key,
@@ -103,7 +104,7 @@ class Home extends StatelessWidget {
   final Attempt? draft;
   final bool finished;
   final List<Json> history;
-  final VoidCallback start, settings, log;
+  final VoidCallback start, discard, settings, log;
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +179,7 @@ class Home extends StatelessWidget {
               '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
             ),
-            line('Прошло со штрафами', clock(a.total)),
+            line('Время', clock(a.total)),
           ],
           if (!compact || a == null) ...[
             gap,
@@ -186,14 +187,53 @@ class Home extends StatelessWidget {
           ],
         ], color: mint),
         gap,
-        button(a == null ? 'Начать' : 'Продолжить', start),
+        if (a == null)
+          button('Начать', start)
+        else
+          Row(
+            children: [
+              Expanded(child: button('Продолжить', start)),
+              const SizedBox(width: 8),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: red,
+                  enableFeedback: false,
+                ),
+                onPressed: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialog) => AlertDialog(
+                      title: const Text('Прервать упражнение?'),
+                      content: const Text(
+                        'Ответы и время этой попытки удалятся. '
+                        'После настройки вы начнёте новую сотню. '
+                        'Завершённые тренировки сохранятся.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('Отмена'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, true),
+                          child: const Text('Сбросить попытку'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) discard();
+                },
+                child: const Text('Прервать'),
+              ),
+            ],
+          ),
         small,
         button('Настроить', settings, light: true),
         gap,
         Text(
           finished && a == null
               ? 'Сотня на сегодня выполнена. Повтор не меняет рекорд.'
-              : 'За каждую ошибку добавляется 5 секунд. В конце решите ошибочные примеры ещё раз.',
+              : 'В конце решите ошибочные примеры ещё раз.',
           style: type(15, muted, FontWeight.w400),
         ),
         gap,
@@ -366,7 +406,12 @@ class Play extends StatelessWidget {
                 ),
               ),
             ),
-            Text(clock(a.total), style: type(22)),
+            Column(
+              children: [
+                Text(clock(a.total), style: type(22)),
+                Text('Ошибки: ${a.errors}', style: type(13, muted)),
+              ],
+            ),
             IconButton(
               tooltip: 'Пауза',
               enableFeedback: false,
@@ -828,9 +873,7 @@ class Summary extends StatelessWidget {
         gap,
         panel([
           line('Уровень', '${r["level"] + 1}'),
-          line('Время решения', clock(r['elapsed'])),
           line('Ошибки', '${r["errors"]}'),
-          line('Штраф', '+${r["errors"] * 5} сек.'),
           line('Точность первого прохода', '${r["accuracy"]}%'),
           const Divider(),
           line('Прежний рекорд', old == null ? '—' : clock(old)),

@@ -59,7 +59,10 @@ class LocalData implements Storage {
       if (raw != null) data.draft = Attempt.restore(jsonDecode(raw));
     }
     for (final row in await db.query('history', orderBy: 'id DESC')) {
-      data.history.add(jsonDecode(row['result'] as String));
+      final Json result = jsonDecode(row['result'] as String);
+      // Earlier builds included a penalty in total. Keep the original raw time.
+      result['total'] = result['elapsed'] ?? result['total'];
+      data.history.add(result);
     }
     return data;
   }
