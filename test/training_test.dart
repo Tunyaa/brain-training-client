@@ -6,7 +6,7 @@ import 'package:brain_training/hundred/attempt.dart';
 import 'package:brain_training/hundred/generator.dart';
 import 'package:brain_training/main.dart';
 import 'package:brain_training/storage.dart';
-import 'package:brain_training/views.dart' show TaskTable;
+import 'package:brain_training/views.dart' show TaskTable, WrittenAnswer;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart'
     show ValueKey, Semantics, Directionality, TextDirection;
@@ -62,6 +62,82 @@ void main() {
     }
     return a;
   }
+
+  for (final display in DisplayMode.values) {
+    testWidgets('Written answer after Next and resume: ${display.name}', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final a = written(0);
+      await t.pumpWidget(
+        Training(Memory(), a.level, a, [], mode: a.mode, display: display),
+      );
+      Future<void> resume() async {
+        await t.scrollUntilVisible(find.text('Продолжить'), 80);
+        await t.tap(find.text('Продолжить'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 1500));
+        await t.pump();
+      }
+
+      await resume();
+      final pad = find.byKey(const ValueKey('writing-pad'));
+      await t.drag(pad, const Offset(22, 0));
+      await t.pump();
+      await t.drag(pad, const Offset(0, 20));
+      await t.pump();
+      expect(find.byType(WrittenAnswer), findsNothing);
+      final saved = a.draft;
+      await t.tap(find.text('Далее'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      expect(a.current.number, 2);
+      expect(
+        t.widget<WrittenAnswer>(find.byType(WrittenAnswer)).drawing,
+        same(saved),
+      );
+      expect(find.text('✓'), findsNothing);
+      await t.tap(find.byTooltip('Пауза'));
+      await t.pumpAndSettle();
+      expect(find.byType(WrittenAnswer), findsNothing);
+      await resume();
+      expect(
+        t.widget<WrittenAnswer>(find.byType(WrittenAnswer)).drawing,
+        same(saved),
+      );
+      await t.tap(find.byTooltip('Пауза'));
+      await t.pumpAndSettle();
+    });
+  }
+
+  testWidgets('Retry table only shows ink from this round', (t) async {
+    final a = written(100);
+    a.toggleMark(7);
+    a.toggleMark(96);
+    a.reviewPage = a.reviewPages - 1;
+    a.confirmReview();
+    Future<void> draw() => t.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: TaskTable(a)),
+    );
+    await draw();
+    expect(find.byType(WrittenAnswer), findsNothing);
+    a.draft.add([500, 500]);
+    a.submitInk();
+    await draw();
+    expect(t.widget<WrittenAnswer>(find.byType(WrittenAnswer)).drawing, [
+      [500, 500],
+    ]);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('cell-7')),
+        matching: find.byType(WrittenAnswer),
+      ),
+      findsOneWidget,
+    );
+  });
 
   test(
     'SQLite restores strokes and review, then stores only the summary',
