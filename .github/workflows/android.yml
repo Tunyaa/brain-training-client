@@ -27,9 +27,9 @@ jobs:
       - run: flutter test --reporter expanded
       - name: Generate Android host
         run: |
-          flutter create --platforms=android --org dev.tunyaa.tablepreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
+          flutter create --platforms=android --org dev.tunyaa.timingpreview --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
-          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга · 4"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="brain_training"/android:label="Тренировка мозга · 5"/' android/app/src/main/AndroidManifest.xml
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
@@ -38,12 +38,15 @@ jobs:
           path: brain-training.apk
           if-no-files-found: error
   preview:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: android
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: brain-training-android
@@ -51,6 +54,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" brain-training.apk --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --prerelease --title "100 примеров · $GITHUB_REF_NAME" \
-            --notes "Пять уровней, цифровая клавиатура, пауза, исправления и история без сети. Анализ и тесты Flutter пройдены. Проверьте возврат к № 61 и штрафы при повторе. Временная тестовая подпись. Обновление поверх этой версии не гарантировано."
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tag="v$(awk '/^version:/ {split($2,v,"[+]"); print v[1]}' pubspec.yaml)"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]] || exit 0
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Preview already published for $tag"
+              exit 0
+            fi
+          fi
+          gh release create "$tag" brain-training.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "100 примеров · $tag" \
+            --notes "Отсчёт 1,5 с. На паузе можно сбросить попытку и открыть настройки. Ошибки считаются отдельно, время без штрафов. У alpha.5 отдельная установка и история. Временная тестовая подпись."

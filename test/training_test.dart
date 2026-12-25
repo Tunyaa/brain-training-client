@@ -30,6 +30,7 @@ void answer(Attempt a, int n) {
 
 class Memory implements Storage {
   Json? saved;
+  Attempt? draft;
   @override
   Future<void> save(
     Level level,
@@ -39,12 +40,51 @@ class Memory implements Storage {
     DisplayMode display = DisplayMode.single,
   }) async {
     saved = result;
+    draft = attempt;
   }
 }
 
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  testWidgets('Cancel or discard a paused attempt', (t) async {
+    final store = Memory();
+    final a = hundred()..elapsed = 9000;
+    answer(a, 1);
+    await t.pumpWidget(Training(store, Level.one, a, []));
+    Future<void> tap(String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Прервать');
+    await tap('Отмена');
+    expect(find.text('Пример № 2'), findsOneWidget);
+    await tap('Прервать');
+    await tap('Сбросить попытку');
+    expect(store.draft, isNull);
+    expect(store.saved, isNull);
+    await t.tap(find.byTooltip('Назад'));
+    await t.pumpAndSettle();
+    expect(find.text('Начать'), findsOneWidget);
+    expect(find.text('Продолжить'), findsNothing);
+    await t.tap(find.text('Начать'));
+    await t.pump();
+    expect(store.draft!.errors, 0);
+    expect(store.draft!.current.number, 1);
+    expect(store.draft!.practice, isFalse);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('2'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('1'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 499));
+    expect(find.byTooltip('Пауза'), findsNothing);
+    await t.pump(const Duration(milliseconds: 1));
+    await t.tap(find.byTooltip('Пауза'));
+    await t.pumpAndSettle();
+  });
 
   Finder cell(int n) => find.byKey(ValueKey('cell-$n'));
 
@@ -96,7 +136,7 @@ void main() {
     expect(a.passAnswer(0), isNull);
     answer(a, 0);
     expect(a.done, isTrue);
-    expect(a.total, 20000);
+    expect(a.total, 0);
   });
 
   for (final mode in AnswerMode.values) {
@@ -131,7 +171,7 @@ void main() {
         await t.tap(find.text('Продолжить'));
         await t.pump();
         expect(cell(61), findsNothing);
-        await t.pump(const Duration(seconds: 3));
+        await t.pump(const Duration(milliseconds: 1500));
         expect(cell(61).hitTestable(), findsOneWidget);
         await t.tap(cell(62));
         expect(a.current.number, 61);
@@ -190,7 +230,7 @@ void main() {
       await t.tap(find.text('Продолжить'));
       await t.pump();
       expect(find.text('7 − 7'), findsNothing);
-      await t.pump(const Duration(seconds: 3));
+      await t.pump(const Duration(milliseconds: 1500));
       await t.pump();
     }
 
@@ -238,7 +278,7 @@ void main() {
     );
     await t.tap(find.text('Продолжить'));
     await t.pump();
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(milliseconds: 1500));
     await t.pump();
     expect(find.text('№100').hitTestable(), findsOneWidget);
     final wrong = a.options.firstWhere((n) => n != 0);
@@ -285,7 +325,7 @@ void main() {
   });
 
   testWidgets(
-    'Вариант сразу подтверждается, штраф и повтор работают после паузы',
+    'Вариант сразу подтверждается, счётчик ошибок и повтор работают после паузы',
     (t) async {
       final a = Attempt(
         Level.one,
@@ -304,7 +344,7 @@ void main() {
       Future<void> resume() async {
         await t.tap(find.text('Продолжить'));
         await t.pump();
-        await t.pump(const Duration(seconds: 3));
+        await t.pump(const Duration(milliseconds: 1500));
       }
 
       await resume();
@@ -400,14 +440,14 @@ void main() {
     answer(a, 0);
     expect(a.done, isTrue);
     final r = a.summary(DateTime.now(), 140000);
-    expect(clock(r['total']), '02:55');
+    expect(clock(r['total']), '02:40');
     expect(r['accuracy'], 98);
     expect(r['errors'], 3);
     expect(r.containsKey('answers'), isFalse);
     expect(r.containsKey('tasks'), isFalse);
     expect(recordFor([r], Level.one), isNull);
     final perfect = {...r, 'errors': 0};
-    expect(recordFor([perfect], Level.one), 175000);
+    expect(recordFor([perfect], Level.one), 160000);
     expect(recordFor([perfect], Level.two), isNull);
     expect(
       recordFor([
@@ -418,7 +458,7 @@ void main() {
     expect(a.resumable(a.started.add(const Duration(hours: 26))), isFalse);
   });
 
-  test('SQLite: № 61, ввод, штраф и атомарное завершение', () async {
+  test('SQLite: № 61, ввод, счётчик ошибок и атомарное завершение', () async {
     final dir = await Directory.systemTemp.createTemp('brain_test_');
     final path = '${dir.path}/test.db';
     var data = await LocalData.open(path: path);
@@ -440,7 +480,7 @@ void main() {
     expect(b.tasks, a.tasks);
     expect(b.current.number, 61);
     expect(b.input, '-');
-    expect(clock(b.total), '02:19');
+    expect(clock(b.total), '02:14');
     for (var i = 0; i < 40; i++) {
       answer(b, 0);
     }
@@ -470,7 +510,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Начать'), 100);
     await t.tap(find.text('Начать'));
     await t.pump();
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(milliseconds: 1500));
     for (final c in '−20736'.split('')) {
       await t.tap(find.text(c).last);
       await t.pump();
@@ -484,7 +524,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Продолжить'), 100);
     await t.tap(find.text('Продолжить'));
     await t.pump();
-    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(milliseconds: 1500));
     expect(find.text('−20736'), findsOneWidget);
     await t.tap(find.byTooltip('Пауза'));
     await t.pumpAndSettle();
@@ -503,7 +543,7 @@ void main() {
       await t.pump();
       expect(find.text('3'), findsOneWidget);
       expect(find.text('7 − 7'), findsNothing);
-      await t.pump(const Duration(seconds: 3));
+      await t.pump(const Duration(milliseconds: 1500));
       expect(find.text('7 − 7'), findsOneWidget);
     }
 
@@ -530,6 +570,6 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('99%'), findsOneWidget);
     expect(store.saved!['errors'], 1);
-    expect(store.saved!['total'], a.elapsed + 5000);
+    expect(store.saved!['total'], a.elapsed);
   });
 }
