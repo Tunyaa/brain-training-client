@@ -1,12 +1,20 @@
 # MindKata
 
-«100 примеров» · Android · 0.1.0-alpha.6 · изменения по спецификации 0.61
+«100 примеров» · Android · 0.1.0-alpha.7 · версия спецификации в обсуждении проекта 0.67
 
 На паузе нажмите «Прервать», затем «Сбросить попытку». Откроются настройки новой сотни. Отмена сохраняет прогресс. Отсчёт при старте и продолжении занимает 1,5 секунды. Ошибки считаются отдельно и не увеличивают время.
 
 On pause, choose “Прервать” and confirm to discard the current attempt and open settings. Cancel to keep progress. The countdown takes 1.5 seconds. Errors are counted separately and never add time.
 
 На главном экране нажмите «Начать» или выберите один из пяти уровней через «Настроить». Сотня работает без сети и регистрации. В «Настроить» выберите цифровую клавиатуру, «Выбор из трёх» или «Рукописный ввод», затем нажмите на уровень. Во втором режиме касание сразу отправляет ответ. Два разных числа подбираются рядом с ответом в пределах диапазона уровня. Пауза сохраняет порядок кнопок. При исправлении варианты перемешиваются заново. Изменения уровня и способа ответа применяются со следующей сотни. Вид задания можно изменить на паузе. Повтор после сегодняшней основной сотни считается свободной тренировкой.
+
+## Отображение рукописи
+
+В alpha.7 после нажатия «Далее» список и таблица показывают после знака равенства миниатюру сохранённых штрихов. При показе по одному предыдущий пример с записью остаётся над полем. Во время исправлений отображаются записи текущего прохода. Миниатюра не означает, что ответ проверен. Сверка проходит после последнего задания.
+
+Для оценки автоматического распознавания есть отдельный [Ink Lab](https://github.com/Tunyaa/brain-training-client/releases/tag/ink-lab-2). Его результаты не меняют статистику сотни.
+
+After Next, completed rows and cells show the actual handwritten strokes beside the equals sign. In single mode the previous answer appears above the writing pad. Corrections show only the current pass. These previews are not correctness indicators. Recognition is evaluated separately in Ink Lab.
 
 ## Рукописный ввод
 
@@ -63,11 +71,11 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 ## Сборка
 
-Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkpreview --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
+Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkhistory --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните flutter build apk --release.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.6 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.7 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.6 отдельный идентификатор dev.tunyaa.inkpreview.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.7 отдельный идентификатор dev.tunyaa.inkhistory.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 
