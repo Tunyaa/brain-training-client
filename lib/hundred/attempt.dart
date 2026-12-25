@@ -12,7 +12,8 @@ enum DisplayMode {
 
 enum AnswerMode {
   keyboard('Цифровая клавиатура'),
-  choice('Выбор из трёх');
+  choice('Выбор из трёх'),
+  handwriting('Рукописный ввод');
 
   const AnswerMode(this.label);
   final String label;
@@ -43,6 +44,12 @@ List<int> alternatives(Level level, int answer, Random rng) {
 }
 
 typedef Json = Map<String, dynamic>;
+// Each stroke contains alternating normalized x/y coordinates in thousandths.
+typedef Drawing = List<List<int>>;
+
+Drawing _readInk(List data) => [
+  for (final stroke in data) List<int>.from(stroke),
+];
 
 String day(DateTime date) => date.toIso8601String().substring(0, 10);
 
@@ -82,20 +89,66 @@ class Attempt {
   // retries for the next pass, so it cannot determine stable cell positions.
   List<int> _pass = List.generate(100, (i) => i, growable: false);
   int _passStart = 0;
-  int get passPosition => answers.length - _passStart;
+  bool get handwritten => mode == AnswerMode.handwriting;
+  final List<Drawing> drawings = [];
+  Drawing draft = [];
+  final Set<int> marks = {};
+  int reviewPage = 0;
+  static const pageSize = 5;
+  bool get reviewing => handwritten && !done && passPosition == passLength;
+  int get reviewPages => (passLength + pageSize - 1) ~/ pageSize;
+  int get submitted => handwritten ? drawings.length : answers.length;
+  int get passPosition => submitted - _passStart;
   int get passLength => _pass.length;
   Task passTask(int position) => tasks[_pass[position]];
-  int? passAnswer(int position) =>
-      position < passPosition ? answers[_passStart + position] : null;
+  int? passAnswer(int position) => !handwritten && position < passPosition
+      ? answers[_passStart + position]
+      : null;
   int errors = 0;
   int firstErrors = 0;
   int elapsed = 0;
   String input = '';
 
   bool get done => queue.isEmpty;
-  bool get correcting => answers.length >= 100;
-  Task get current => tasks[queue.first];
+  bool get correcting =>
+      handwritten ? _passStart >= 100 : answers.length >= 100;
+  Task get current => handwritten
+      ? passTask(reviewing ? passLength - 1 : passPosition)
+      : tasks[queue.first];
   int get total => elapsed;
+
+  bool submitInk() {
+    if (!handwritten || done || reviewing || draft.isEmpty) return false;
+    drawings.add(draft);
+    draft = [];
+    return true;
+  }
+
+  Drawing drawingAt(int position) => drawings[_passStart + position];
+
+  void toggleMark(int number) {
+    if (!reviewing || !_pass.contains(number - 1)) return;
+    if (!marks.add(number)) marks.remove(number);
+  }
+
+  bool confirmReview() {
+    if (!reviewing || reviewPage != reviewPages - 1) return false;
+    if (!correcting) firstErrors = marks.length;
+    errors += marks.length;
+    queue
+      ..clear()
+      ..addAll(_pass.where((i) => marks.contains(i + 1)));
+    _pass = List.unmodifiable(queue);
+    _passStart = submitted;
+    reviewPage = 0;
+    marks.clear();
+    if (done) {
+      drawings.clear();
+      _passStart = 0;
+    }
+    return true;
+  }
+
   bool resumable(DateTime now) => day(now) == day(started);
 
   void edit(String key) {
@@ -110,6 +163,7 @@ class Attempt {
   }
 
   bool? confirm() {
+    if (handwritten) return null;
     final value = int.tryParse(input);
     if (value == null || done) return null;
     final correct = value == current.expression.answer;
@@ -132,6 +186,16 @@ class Attempt {
   Json toJson() => {
     'level': level.index,
     'mode': mode.name,
+    if (handwritten) ...{
+      'drawings': drawings,
+      'draft': draft,
+      'pass': _pass,
+      'passStart': _passStart,
+      'page': reviewPage,
+      'marks': marks.toList(),
+      'errors': errors,
+      'firstErrors': firstErrors,
+    },
     if (mode == AnswerMode.choice) 'options': options,
     'start': started.toIso8601String(),
     'practice': practice,
@@ -157,8 +221,21 @@ class Attempt {
           expression: (text: rows[i][0] as String, answer: rows[i][1] as int),
         ),
       ),
-      mode: data['mode'] == 'choice' ? AnswerMode.choice : AnswerMode.keyboard,
+      mode: AnswerMode.values.byName(data['mode'] ?? 'keyboard'),
     );
+    if (a.handwritten) {
+      a.drawings.addAll([for (final ink in data['drawings']) _readInk(ink)]);
+      a.draft = _readInk(data['draft']);
+      a._pass = List<int>.from(data['pass']);
+      a.queue
+        ..clear()
+        ..addAll(a._pass);
+      a._passStart = data['passStart'];
+      a.reviewPage = data['page'];
+      a.marks.addAll(List<int>.from(data['marks']));
+      a.errors = data['errors'];
+      a.firstErrors = data['firstErrors'];
+    }
     for (final value in data['answers']) {
       a.input = value.toString();
       a.confirm();
