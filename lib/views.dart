@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ink_reader.dart';
 
 import 'hundred/attempt.dart';
@@ -90,7 +91,9 @@ Widget heading(String text, VoidCallback back) => Row(
 const inset = EdgeInsets.fromLTRB(20, 20, 20, 24);
 
 class Home extends StatelessWidget {
+  final int count;
   const Home(
+    this.count,
     this.level,
     this.mode,
     this.display,
@@ -116,7 +119,7 @@ class Home extends StatelessWidget {
     final a = draft;
     final compact = MediaQuery.sizeOf(context).height < 650;
     final active = a?.level ?? level;
-    final best = recordFor(history, active);
+    final best = recordFor(history, active, a?.tasks.length ?? count);
     return ListView(
       padding: inset,
       children: [
@@ -143,7 +146,10 @@ class Home extends StatelessWidget {
           style: type(13, muted),
         ),
         small,
-        Text('100 примеров', style: type(compact ? 28 : 36)),
+        Text(
+          '${a?.tasks.length ?? count} примеров',
+          style: type(compact ? 28 : 36),
+        ),
         gap,
         panel([
           Row(
@@ -181,9 +187,16 @@ class Home extends StatelessWidget {
               ),
             ),
             Text(
-              a.onPaper ? '${a.reviewing ? "Сверка" : a.correcting ? "Повтор" : "Лист"} ${a.book!.page+1} / ${a.paperPages}' : a.reviewing
-                  ? a.waiting ? 'Проверка записей'
-                  : '${a.automatic ? "Разбор" : "Самопроверка"} · ${a.reviewPage + 1} / ${a.reviewPages}'
+              a.onPaper
+                  ? '${a.reviewing
+                        ? "Сверка"
+                        : a.correcting
+                        ? "Повтор"
+                        : "Лист"} ${a.book!.page + 1} / ${a.paperPages}'
+                  : a.reviewing
+                  ? a.waiting
+                        ? 'Проверка записей'
+                        : '${a.automatic ? "Разбор" : "Самопроверка"} · ${a.reviewPage + 1} / ${a.reviewPages}'
                   : '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
               style: type(20),
             ),
@@ -214,7 +227,7 @@ class Home extends StatelessWidget {
                       title: const Text('Прервать упражнение?'),
                       content: const Text(
                         'Ответы и время этой попытки удалятся. '
-                        'После настройки вы начнёте новую сотню. '
+                        'После настройки вы начнёте новую тренировку. '
                         'Завершённые тренировки сохранятся.',
                       ),
                       actions: [
@@ -240,7 +253,7 @@ class Home extends StatelessWidget {
         gap,
         Text(
           finished && a == null
-              ? 'Сотня на сегодня выполнена. Повтор не меняет рекорд.'
+              ? 'Тренировка на сегодня выполнена. Повтор не меняет рекорд.'
               : 'В конце решите ошибочные примеры ещё раз.',
           style: type(15, muted, FontWeight.w400),
         ),
@@ -252,7 +265,11 @@ class Home extends StatelessWidget {
 }
 
 class Settings extends StatelessWidget {
+  final int count;
+  final ValueChanged<int> changeCount;
   const Settings(
+    this.count,
+    this.changeCount,
     this.level,
     this.mode,
     this.display,
@@ -279,37 +296,37 @@ class Settings extends StatelessWidget {
       gap,
       if (paused)
         Text(
-          'В тетради страницы сохраняются до конца попытки. В остальных режимах вид изменится при продолжении. Способ ответа и уровень — со следующей сотни.',
+          'Количество примеров, способ ответа и уровень изменятся со следующей тренировки.',
           style: type(16, muted),
         ),
       Text('Способ ответа', style: type(18)),
       for (final m in AnswerMode.values)
         if (m != AnswerMode.recognition ||
             (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)) ...[
-        small,
-        ListTile(
-          enableFeedback: false,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+          small,
+          ListTile(
+            enableFeedback: false,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            tileColor: mode == m ? mint : Colors.white,
+            title: Text(m.label, style: type(16)),
+            trailing: Icon(
+              mode == m ? Icons.check_circle : Icons.circle_outlined,
+              color: pine,
+            ),
+            onTap: () async {
+              if (m == AnswerMode.recognition) {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const ModelSetup(),
+                );
+                if (!context.mounted || ok != true) return;
+              }
+              changeMode(m);
+            },
           ),
-          tileColor: mode == m ? mint : Colors.white,
-          title: Text(m.label, style: type(16)),
-          trailing: Icon(
-            mode == m ? Icons.check_circle : Icons.circle_outlined,
-            color: pine,
-          ),
-          onTap: () async {
-            if (m == AnswerMode.recognition) {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (_) => const ModelSetup(),
-              );
-              if (!context.mounted || ok != true) return;
-            }
-            changeMode(m);
-          },
-        ),
-      ],
+        ],
       gap,
       Text('Вид задания', style: type(18)),
       small,
@@ -339,6 +356,17 @@ class Settings extends StatelessWidget {
               ),
             ),
         ],
+      ),
+      gap,
+      Text('Количество примеров', style: type(18)),
+      small,
+      SegmentedButton<int>(
+        segments: [
+          for (final n in const [25, 50, 100])
+            ButtonSegment(value: n, label: Text('$n')),
+        ],
+        selected: {count},
+        onSelectionChanged: (v) => changeCount(v.single),
       ),
       gap,
       Text('Сложность', style: type(18)),
@@ -420,7 +448,7 @@ class Play extends StatelessWidget {
                 child: Text(
                   a.correcting
                       ? 'Повтор · № ${a.current.number}'
-                      : '№ ${a.current.number} / 100',
+                      : '№ ${a.current.number} / ${a.tasks.length}',
                   style: type(18),
                 ),
               ),
@@ -440,7 +468,7 @@ class Play extends StatelessWidget {
           ],
         ),
         LinearProgressIndicator(
-          value: a.correcting ? 1 : a.submitted / 100,
+          value: a.correcting ? 1 : a.submitted / a.tasks.length,
           color: pine,
           backgroundColor: mint,
           minHeight: 6,
@@ -871,7 +899,8 @@ class History extends StatelessWidget {
           children: [
             heading('История', back),
             gap,
-            if (rows.isEmpty) const Text('Здесь появятся завершённые сотни.'),
+            if (rows.isEmpty)
+              const Text('Здесь появятся завершённые тренировки.'),
           ],
         );
       final r = rows[i - 1];
@@ -883,7 +912,7 @@ class History extends StatelessWidget {
           '${date.day}.${date.month}.${date.year}  ·  Ур. ${r["level"] + 1}',
         ),
         subtitle: Text(
-          '${r["practice"] ? "Свободная" : "Основная"} · ${r["accuracy"]}%',
+          '${r["practice"] ? "Свободная" : "Основная"} · ${r["count"] ?? 100} прим. · ${r["accuracy"]}%',
         ),
         trailing: Text(clock(r['total']), style: type(18)),
       );
@@ -907,7 +936,7 @@ class Summary extends StatelessWidget {
     return ListView(
       padding: inset,
       children: [
-        heading('100 примеров', back),
+        heading('${r["count"] ?? 100} примеров', back),
         gap,
         panel([
           Text('Итоговое время', style: type(16, muted)),
@@ -917,7 +946,7 @@ class Summary extends StatelessWidget {
                 ? 'Свободная тренировка'
                 : record
                 ? 'Новый личный рекорд'
-                : 'Сотня завершена',
+                : 'Тренировка завершена',
             style: type(17),
           ),
         ], color: mint),
