@@ -80,6 +80,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   Timer? feedback;
   int counter = 3;
   String? mistake;
+  PaperMetrics? metrics;
   final watch = Stopwatch();
   int base = 0;
   bool get busy => screen == Screen.play || screen == Screen.countdown;
@@ -156,7 +157,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     (r) => !r['practice'] && r['start'].startsWith(day(DateTime.now())),
   );
 
-  void start() {
+  void start(BuildContext inner, Size available) {
     if (busy || pending != null) return;
     if (attempt != null && !attempt!.resumable(DateTime.now())) {
       setState(expire);
@@ -169,6 +170,10 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       generate(level),
       mode: mode,
     );
+    if (attempt!.onPaper) {
+      metrics = PaperMetrics.measure(inner,attempt!);
+      attempt!.book ??= metrics!.prepare(available,display);
+    }
     save();
     setState(() {
       counter = 3;
@@ -255,7 +260,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       a.input = key;
       key = '↵';
     }
-    if (a.handwritten) {
+    if (a.onPaper) {
+      if (!a.paperAction(key)) return;
+      if (a.reviewing) {
+        timer?.cancel();
+        watch.stop();
+      }
+    } else if (a.handwritten) {
       if (key == 'next') {
         if (!a.submitInk()) return;
         if (a.automatic) recognize(a, a.passPosition - 1);
@@ -310,7 +321,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     }
   }
 
-  Widget page() => switch (screen) {
+  Widget page(BuildContext inner, BoxConstraints box) => switch (screen) {
     Screen.home => Home(
       level,
       mode,
@@ -318,7 +329,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       attempt,
       completedToday,
       history,
-      start,
+      () => start(inner, box.biggest),
       () {
         if (attempt == null || screen != Screen.home) return;
         setState(() {
@@ -353,6 +364,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       back,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
+    Screen.play when attempt!.onPaper => NotebookView(attempt!,input,pause,metrics!),
     Screen.play =>
       attempt!.reviewing
           ? Review(attempt!, input, pause)
@@ -402,8 +414,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: page(),
+                    constraints: const BoxConstraints(maxWidth: 1280),
+                    child: LayoutBuilder(builder: (inner,box) {
+                      final view = page(inner,box);
+                      if (screen == Screen.play && attempt!.onPaper) return view;
+                      return Center(child:ConstrainedBox(
+                        constraints:const BoxConstraints(maxWidth:520),child:view));
+                    }),
                   ),
                 ),
               ),

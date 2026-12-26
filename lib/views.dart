@@ -6,6 +6,7 @@ import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
 
 part 'handwriting.dart';
+part 'notebook_view.dart';
 
 const pine = Color(0xff215846);
 const ink = Color(0xff163d33);
@@ -175,12 +176,12 @@ class Home extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                '${a.mode.label} · ${display.label}',
+                '${a.mode.label} · ${a.book?.layout.display.label ?? display.label}',
                 style: type(15, muted),
               ),
             ),
             Text(
-              a.reviewing
+              a.onPaper ? '${a.reviewing ? "Сверка" : a.correcting ? "Повтор" : "Лист"} ${a.book!.page+1} / ${a.paperPages}' : a.reviewing
                   ? a.waiting ? 'Проверка записей'
                   : '${a.automatic ? "Разбор" : "Самопроверка"} · ${a.reviewPage + 1} / ${a.reviewPages}'
                   : '${a.correcting ? "Исправления" : "Пример"} № ${a.current.number}',
@@ -278,7 +279,7 @@ class Settings extends StatelessWidget {
       gap,
       if (paused)
         Text(
-          'Вид задания изменится при продолжении. Способ ответа и уровень — со следующей сотни.',
+          'В тетради страницы сохраняются до конца попытки. В остальных режимах вид изменится при продолжении. Способ ответа и уровень — со следующей сотни.',
           style: type(16, muted),
         ),
       Text('Способ ответа', style: type(18)),
