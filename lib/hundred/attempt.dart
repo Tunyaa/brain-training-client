@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'generator.dart';
 
+part 'notebook.dart';
+
 enum DisplayMode {
   single('По одному'),
   list('Списком'),
@@ -13,6 +15,7 @@ enum DisplayMode {
 enum AnswerMode {
   keyboard('Цифровая клавиатура'),
   choice('Выбор из трёх'),
+  paper('Бумажная тетрадь'),
   handwriting('Рукописный ввод'),
   recognition('Почерк · автопроверка');
 
@@ -71,6 +74,7 @@ class Attempt {
 
   final Level level;
   final AnswerMode mode;
+  Notebook? book;
   List<int>? _options;
   List<int> get options {
     if (mode != AnswerMode.choice || done) return const [];
@@ -116,8 +120,8 @@ class Attempt {
   final Set<int> marks = {};
   int reviewPage = 0;
   static const pageSize = 5;
-  bool get reviewing => handwritten && !done && passPosition == passLength;
-  int get reviewPages => waiting ? 1 :
+  bool get reviewing => onPaper ? book?.checking == true : handwritten && !done && passPosition == passLength;
+  int get reviewPages => onPaper ? paperPages : waiting ? 1 :
       max(1, (reviewRows.length + pageSize - 1) ~/ pageSize);
   int get submitted => handwritten ? drawings.length : answers.length;
   int get passPosition => submitted - _passStart;
@@ -132,9 +136,9 @@ class Attempt {
   String input = '';
 
   bool get done => queue.isEmpty;
-  bool get correcting =>
+  bool get correcting => onPaper ? (book?.round ?? 0) > 0 :
       handwritten ? _passStart >= 100 : answers.length >= 100;
-  Task get current => handwritten
+  Task get current => onPaper ? passTask(sheetStart) : handwritten
       ? passTask(reviewing ? passLength - 1 : passPosition)
       : tasks[queue.first];
   int get total => elapsed;
@@ -187,7 +191,7 @@ class Attempt {
   }
 
   bool? confirm() {
-    if (handwritten) return null;
+    if (handwritten || onPaper) return null;
     final value = int.tryParse(input);
     if (value == null || done) return null;
     final correct = value == current.expression.answer;
@@ -210,6 +214,10 @@ class Attempt {
   Json toJson() => {
     'level': level.index,
     'mode': mode.name,
+    if (onPaper) ...{
+      'book': book!.toJson(), 'pass': _pass, 'marks': marks.toList(),
+      'errors': errors, 'firstErrors': firstErrors,
+    },
     if (handwritten) ...{
       'drawings': drawings,
       if (automatic) 'readings': {for (final e in readings.entries) e.key.toString(): e.value},
@@ -248,6 +256,14 @@ class Attempt {
       ),
       mode: AnswerMode.values.byName(data['mode'] ?? 'keyboard'),
     );
+    if (a.onPaper) {
+      a.book = Notebook.restore(data['book']);
+      a._pass = List<int>.from(data['pass']);
+      a.queue..clear()..addAll(a._pass);
+      a.marks.addAll(List<int>.from(data['marks']));
+      a.errors = data['errors'];
+      a.firstErrors = data['firstErrors'];
+    }
     if (a.handwritten) {
       a.drawings.addAll([for (final ink in data['drawings']) _readInk(ink)]);
       a.draft = _readInk(data['draft']);

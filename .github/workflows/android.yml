@@ -30,6 +30,9 @@ jobs:
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 9"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.notebook.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.notebook.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - uses: actions/upload-artifact@v4
@@ -65,4 +68,4 @@ jobs:
           fi
           gh release create "$tag" brain-training.apk --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "MindKata · 100 примеров · $tag" \
-            --notes "Почерк · автопроверка. В настройках загрузите модель, напишите ответы и проверьте спорные записи. Есть ручная самопроверка. Отдельная установка и история, временная тестовая подпись."
+            --notes "Бумажная тетрадь. Запишите ответы на бумаге, сверьте их и повторите отмеченные примеры. Отдельная установка и история, временная тестовая подпись."
