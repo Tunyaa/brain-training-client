@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
+import 'ink_reader.dart';
 import 'storage.dart';
 import 'views.dart';
 
@@ -180,6 +181,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       }
       tick.cancel();
       setState(() => screen = Screen.play);
+      final active = attempt!;
+      if (active.automatic) {
+        for (var i = 0; i < active.passPosition; i++) {
+          recognize(active, i);
+        }
+        if (finishCleanPass(active)) return;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
             screen != Screen.play ||
@@ -219,6 +227,25 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     save();
   }
 
+  bool finishCleanPass(Attempt a) {
+    if (screen != Screen.play || !a.reviewing || a.waiting ||
+        a.reviewRows.isNotEmpty) return false;
+    input('confirm');
+    return true;
+  }
+
+  Future<void> recognize(Attempt a, int i) async {
+    if (a.readings.containsKey(i) || !a.inFlight.add(i)) return;
+    final offset = a.submitted - a.passPosition;
+    final value = await InkReader.read(a.drawingAt(i));
+    if (!mounted || !identical(a, attempt) || !a.receive(offset, i, value)) {
+      return;
+    }
+    if (finishCleanPass(a)) return;
+    setState(() {});
+    save();
+  }
+
   void input(String key) {
     if (screen != Screen.play) return;
     final a = attempt!;
@@ -231,6 +258,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     if (a.handwritten) {
       if (key == 'next') {
         if (!a.submitInk()) return;
+        if (a.automatic) recognize(a, a.passPosition - 1);
         if (a.reviewing) {
           timer?.cancel();
           watch.stop();
