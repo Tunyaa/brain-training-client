@@ -49,7 +49,7 @@ public final class MainActivity extends FlutterActivity {
                                 return;
                             }
                             // The expected answer never crosses the platform channel.
-                            for (RecognitionCandidate c : t.getResult().getCandidates()) {
+                            for (var c : t.getResult().getCandidates()) {
                                 String s = c.getText().replaceAll("[\\s\\p{Z}]", "")
                                     .replaceAll("[−–—‐‑]", "-");
                                 if (s.matches("-?[0-9]+")) {
