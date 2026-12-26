@@ -98,3 +98,9 @@ GitHub Actions собирает APK после проверок. В успешн
 3. После 60 ответов сверните приложение. При возврате в тот же день продолжите с № 61.
 4. Повторите ошибку при исправлении. За две ошибки в одном номере ожидаются точность 99%, если остальные ответы верны. Время исправлений входит в итог.
 5. Перезапустите приложение и откройте историю. Проверьте сохранённый результат и выбор сложности.
+
+### Проверка APK / APK verification
+
+Перед загрузкой APK GitHub Actions проверяет подпись, выравнивание, идентификатор приложения, номер сборки, версию и наличие стартового экрана Android. Перед публикацией повторно сверяется SHA-256. В новых выпусках скачайте оба файла в одну папку и выполните `sha256sum --check brain-training.apk.sha256`. В PowerShell сравните вывод `Get-FileHash .\brain-training.apk` с первой строкой файла контрольной суммы.
+
+GitHub Actions verifies the APK signature, alignment, package ID, build number, version and launcher activity before upload. The release job checks the downloaded artifact against its SHA-256 digest. For new releases, download both files into one directory and run `sha256sum --check brain-training.apk.sha256`. In PowerShell, compare `Get-FileHash .\brain-training.apk` with the digest in the checksum file.
