@@ -11,6 +11,7 @@ abstract interface class Storage {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
     DisplayMode display = DisplayMode.single,
+    int count = 100,
   });
 }
 
@@ -20,14 +21,19 @@ class LocalData implements Storage {
   Level level = Level.one;
   AnswerMode mode = AnswerMode.keyboard;
   DisplayMode display = DisplayMode.single;
+  int count = 100;
   Attempt? draft;
   final List<Json> history = [];
 
   static Future<LocalData> open({String path = 'training.db'}) async {
     final db = await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onUpgrade: (db, old, _) async {
+        if (old < 4)
+          await db.execute(
+            "ALTER TABLE state ADD COLUMN count INTEGER NOT NULL DEFAULT 100",
+          );
         if (old < 3) {
           await db.execute(
             "ALTER TABLE state ADD COLUMN display TEXT NOT NULL DEFAULT 'single'",
@@ -40,7 +46,7 @@ class LocalData implements Storage {
       },
       onCreate: (db, version) async {
         await db.execute(
-          "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard', display TEXT NOT NULL DEFAULT 'single')",
+          "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, count INTEGER NOT NULL DEFAULT 100, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard', display TEXT NOT NULL DEFAULT 'single')",
         );
         await db.execute(
           'CREATE TABLE history (id TEXT PRIMARY KEY, result TEXT)',
@@ -50,6 +56,7 @@ class LocalData implements Storage {
     final data = LocalData(db);
     final state = await db.query('state');
     if (state.isNotEmpty) {
+      data.count = state.single["count"] as int;
       data.level = Level.values[state.single['level'] as int];
       data.mode = AnswerMode.values.byName(state.single['mode'] as String);
       data.display = DisplayMode.values.byName(
@@ -76,6 +83,7 @@ class LocalData implements Storage {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
     DisplayMode display = DisplayMode.single,
+    int count = 100,
   }) {
     final draft = attempt == null ? null : jsonEncode(attempt.toJson());
     return db.transaction((tx) async {
@@ -84,6 +92,7 @@ class LocalData implements Storage {
         'level': level.index,
         'mode': mode.name,
         'display': display.name,
+        'count': count,
         'draft': draft,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       if (result != null) {

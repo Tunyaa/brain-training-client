@@ -23,6 +23,7 @@ Future<void> launch() async {
         data.level,
         data.draft,
         data.history,
+        count: data.count,
         mode: data.mode,
         display: data.display,
       ),
@@ -52,9 +53,13 @@ class Training extends StatefulWidget {
     this.draft,
     this.history, {
     super.key,
+    this.count = 100,
+    this.stopwatch,
     this.mode = AnswerMode.keyboard,
     this.display = DisplayMode.single,
   });
+  final int count;
+  final Stopwatch? stopwatch;
   final AnswerMode mode;
   final DisplayMode display;
   final Storage store;
@@ -81,7 +86,8 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   int counter = 3;
   String? mistake;
   PaperMetrics? metrics;
-  final watch = Stopwatch();
+  late final watch = widget.stopwatch ?? Stopwatch();
+  late int count = widget.count;
   int base = 0;
   bool get busy => screen == Screen.play || screen == Screen.countdown;
 
@@ -116,6 +122,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         level,
         attempt,
         result: snapshot,
+        count: count,
         mode: mode,
         display: display,
       );
@@ -167,12 +174,16 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       level,
       DateTime.now(),
       completedToday,
-      generate(level),
+      generate(level, count: count),
       mode: mode,
     );
     if (attempt!.onPaper) {
-      metrics = PaperMetrics.measure(inner,attempt!);
-      attempt!.book ??= metrics!.prepare(available,display);
+      metrics = PaperMetrics.measure(inner, attempt!);
+      attempt!.book ??= metrics!.prepare(
+        available,
+        display,
+        attempt!.tasks.length,
+      );
     }
     save();
     setState(() {
@@ -194,24 +205,25 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         if (finishCleanPass(active)) return;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted ||
-            screen != Screen.play ||
-            attempt!.correcting ||
-            attempt!.reviewing)
-          return;
-        base = attempt!.elapsed;
-        watch
-          ..reset()
-          ..start();
-        timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
-          final old = attempt!.elapsed ~/ 1000;
-          syncTime();
-          if (old != attempt!.elapsed ~/ 1000) {
-            setState(() {});
-            if (attempt!.elapsed ~/ 1000 % 5 == 0) save();
-          }
-        });
+        if (mounted && screen == Screen.play && identical(active, attempt))
+          startClock();
       });
+    });
+  }
+
+  void startClock() {
+    if (watch.isRunning || attempt!.reviewing) return;
+    base = attempt!.elapsed;
+    watch
+      ..reset()
+      ..start();
+    timer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+      final old = attempt!.elapsed ~/ 1000;
+      syncTime();
+      if (old != attempt!.elapsed ~/ 1000) {
+        setState(() {});
+        if (attempt!.elapsed ~/ 1000 % 5 == 0) save();
+      }
     });
   }
 
@@ -233,8 +245,11 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   }
 
   bool finishCleanPass(Attempt a) {
-    if (screen != Screen.play || !a.reviewing || a.waiting ||
-        a.reviewRows.isNotEmpty) return false;
+    if (screen != Screen.play ||
+        !a.reviewing ||
+        a.waiting ||
+        a.reviewRows.isNotEmpty)
+      return false;
     input('confirm');
     return true;
   }
@@ -292,13 +307,15 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
           setState(() => mistake = null);
         });
       }
-      if (a.correcting) {
-        timer?.cancel();
-        watch.stop();
-      }
     }
+    if (!a.done && !a.reviewing) startClock();
     if (a.done) {
-      result = a.summary(DateTime.now(), recordFor(history, a.level));
+      timer?.cancel();
+      watch.stop();
+      result = a.summary(
+        DateTime.now(),
+        recordFor(history, a.level, a.tasks.length),
+      );
       history.insert(0, result!);
       pending = result;
       attempt = null;
@@ -323,6 +340,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
 
   Widget page(BuildContext inner, BoxConstraints box) => switch (screen) {
     Screen.home => Home(
+      count,
       level,
       mode,
       display,
@@ -342,6 +360,11 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       () => setState(() => screen = Screen.history),
     ),
     Screen.settings => Settings(
+      count,
+      (value) {
+        setState(() => count = value);
+        save();
+      },
       level,
       mode,
       display,
@@ -364,7 +387,12 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       back,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
-    Screen.play when attempt!.onPaper => NotebookView(attempt!,input,pause,metrics!),
+    Screen.play when attempt!.onPaper => NotebookView(
+      attempt!,
+      input,
+      pause,
+      metrics!,
+    ),
     Screen.play =>
       attempt!.reviewing
           ? Review(attempt!, input, pause)
@@ -415,12 +443,19 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1280),
-                    child: LayoutBuilder(builder: (inner,box) {
-                      final view = page(inner,box);
-                      if (screen == Screen.play && attempt!.onPaper) return view;
-                      return Center(child:ConstrainedBox(
-                        constraints:const BoxConstraints(maxWidth:520),child:view));
-                    }),
+                    child: LayoutBuilder(
+                      builder: (inner, box) {
+                        final view = page(inner, box);
+                        if (screen == Screen.play && attempt!.onPaper)
+                          return view;
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: view,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

@@ -7,29 +7,12 @@ class PaperLayout {
   final int capacity;
   final int columns;
 
-  int get rows => (capacity + columns - 1) ~/ columns;
-  int index(int page, int column, int row) =>
-      page * capacity + column * rows + row;
-
-  static PaperLayout choose(DisplayMode display, int maxRows, int maxColumns) {
-    if (display == DisplayMode.single)
-      return const PaperLayout(DisplayMode.single, 1, 1);
-    final columns = display == DisplayMode.list
-        ? 1
-        : maxColumns.clamp(1, 10).toInt();
-    for (final n in const [100, 50, 25, 20, 10]) {
-      if (n <= maxRows * columns || n == 10) {
-        // Prefer complete columns, but never drop a row or change the page size.
-        final limit = min(columns, n);
-        for (var c = limit; c >= 1; c--) {
-          if (n % c == 0 && n ~/ c <= maxRows)
-            return PaperLayout(display, n, c);
-        }
-        return PaperLayout(display, n, limit);
-      }
-    }
-    throw StateError('No paper layout');
-  }
+  static PaperLayout choose(DisplayMode display, int count, int maxColumns) =>
+      PaperLayout(
+        display,
+        display == DisplayMode.single ? 1 : count,
+        display == DisplayMode.table ? maxColumns.clamp(2, 10) : 1,
+      );
 
   Json toJson() => {
     'display': display.name,
@@ -47,6 +30,7 @@ class Notebook {
   Notebook(this.original, this.corrections);
   final PaperLayout original;
   final PaperLayout corrections;
+  double offset = 0;
   int page = 0;
   int round = 0;
   bool checking = false;
@@ -55,6 +39,7 @@ class Notebook {
   Json toJson() => {
     'original': original.toJson(),
     'corrections': corrections.toJson(),
+    'offset': offset,
     'page': page,
     'round': round,
     'checking': checking,
@@ -65,6 +50,7 @@ class Notebook {
           PaperLayout.restore(data['original']),
           PaperLayout.restore(data['corrections']),
         )
+        ..offset = (data['offset'] ?? 0).toDouble()
         ..page = data['page']
         ..round = data['round']
         ..checking = data['checking'];
@@ -96,6 +82,7 @@ extension PaperFlow on Attempt {
       case 'check':
         if (b.checking || !lastSheet) return false;
         b.checking = true;
+        b.offset = 0;
         b.page = 0;
       case 'confirm':
         if (!b.checking || !lastSheet) return false;
@@ -107,6 +94,7 @@ extension PaperFlow on Attempt {
         _pass = List.unmodifiable(queue);
         marks.clear();
         b.round++;
+        b.offset = 0;
         b.page = 0;
         b.checking = false;
       default:

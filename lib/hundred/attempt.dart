@@ -70,7 +70,8 @@ class Attempt {
     this.practice,
     this.tasks, {
     this.mode = AnswerMode.keyboard,
-  }) : queue = List.generate(100, (i) => i);
+  }) : _pass = List.generate(tasks.length, (i) => i, growable: false),
+       queue = List.generate(tasks.length, (i) => i);
 
   final Level level;
   final AnswerMode mode;
@@ -92,7 +93,7 @@ class Attempt {
   final List<int> answers = [];
   // Rebuilt by confirm() when replaying a draft. The queue also contains
   // retries for the next pass, so it cannot determine stable cell positions.
-  List<int> _pass = List.generate(100, (i) => i, growable: false);
+  List<int> _pass;
   int _passStart = 0;
   bool get automatic => mode == AnswerMode.recognition;
   bool get handwritten => mode == AnswerMode.handwriting || automatic;
@@ -103,26 +104,39 @@ class Attempt {
   bool get waiting => automatic && readings.length < passPosition;
   List<int> get reviewRows => [
     for (var i = 0; i < passLength; i++)
-      if (!automatic || int.tryParse(readings[i] ?? '') != passTask(i).expression.answer) i,
+      if (!automatic ||
+          int.tryParse(readings[i] ?? '') != passTask(i).expression.answer)
+        i,
   ];
 
   bool receive(int offset, int i, String value) {
-    if (!automatic || done || offset != _passStart || i < 0 ||
-        i >= passPosition || readings.containsKey(i)) return false;
+    if (!automatic ||
+        done ||
+        offset != _passStart ||
+        i < 0 ||
+        i >= passPosition ||
+        readings.containsKey(i))
+      return false;
     readings[i] = value;
     inFlight.remove(i);
     final task = passTask(i);
     if (int.tryParse(value) != task.expression.answer) marks.add(task.number);
     return true;
   }
+
   final List<Drawing> drawings = [];
   Drawing draft = [];
   final Set<int> marks = {};
   int reviewPage = 0;
   static const pageSize = 5;
-  bool get reviewing => onPaper ? book?.checking == true : handwritten && !done && passPosition == passLength;
-  int get reviewPages => onPaper ? paperPages : waiting ? 1 :
-      max(1, (reviewRows.length + pageSize - 1) ~/ pageSize);
+  bool get reviewing => onPaper
+      ? book?.checking == true
+      : handwritten && !done && passPosition == passLength;
+  int get reviewPages => onPaper
+      ? paperPages
+      : waiting
+      ? 1
+      : max(1, (reviewRows.length + pageSize - 1) ~/ pageSize);
   int get submitted => handwritten ? drawings.length : answers.length;
   int get passPosition => submitted - _passStart;
   int get passLength => _pass.length;
@@ -136,9 +150,14 @@ class Attempt {
   String input = '';
 
   bool get done => queue.isEmpty;
-  bool get correcting => onPaper ? (book?.round ?? 0) > 0 :
-      handwritten ? _passStart >= 100 : answers.length >= 100;
-  Task get current => onPaper ? passTask(sheetStart) : handwritten
+  bool get correcting => onPaper
+      ? (book?.round ?? 0) > 0
+      : handwritten
+      ? _passStart >= tasks.length
+      : answers.length >= tasks.length;
+  Task get current => onPaper
+      ? passTask(sheetStart)
+      : handwritten
       ? passTask(reviewing ? passLength - 1 : passPosition)
       : tasks[queue.first];
   int get total => elapsed;
@@ -215,12 +234,18 @@ class Attempt {
     'level': level.index,
     'mode': mode.name,
     if (onPaper) ...{
-      'book': book!.toJson(), 'pass': _pass, 'marks': marks.toList(),
-      'errors': errors, 'firstErrors': firstErrors,
+      'book': book!.toJson(),
+      'pass': _pass,
+      'marks': marks.toList(),
+      'errors': errors,
+      'firstErrors': firstErrors,
     },
     if (handwritten) ...{
       'drawings': drawings,
-      if (automatic) 'readings': {for (final e in readings.entries) e.key.toString(): e.value},
+      if (automatic)
+        'readings': {
+          for (final e in readings.entries) e.key.toString(): e.value,
+        },
       'draft': draft,
       'pass': _pass,
       'passStart': _passStart,
@@ -248,7 +273,7 @@ class Attempt {
       DateTime.parse(data['start']),
       data['practice'],
       List.generate(
-        100,
+        rows.length,
         (i) => (
           number: i + 1,
           expression: (text: rows[i][0] as String, answer: rows[i][1] as int),
@@ -259,7 +284,9 @@ class Attempt {
     if (a.onPaper) {
       a.book = Notebook.restore(data['book']);
       a._pass = List<int>.from(data['pass']);
-      a.queue..clear()..addAll(a._pass);
+      a.queue
+        ..clear()
+        ..addAll(a._pass);
       a.marks.addAll(List<int>.from(data['marks']));
       a.errors = data['errors'];
       a.firstErrors = data['firstErrors'];
@@ -305,16 +332,18 @@ class Attempt {
       'elapsed': elapsed,
       'total': total,
       'errors': errors,
-      'accuracy': 100 - firstErrors,
+      'count': tasks.length,
+      'accuracy': ((tasks.length - firstErrors) * 100) ~/ tasks.length,
       'previous': previous,
     };
   }
 }
 
-int? recordFor(Iterable<Json> history, Level level) {
+int? recordFor(Iterable<Json> history, Level level, [int count = 100]) {
   int? best;
   for (final row in history) {
-    if (row['level'] == level.index &&
+    if ((row['count'] ?? 100) == count &&
+        row['level'] == level.index &&
         row['errors'] == 0 &&
         !row['practice'] &&
         (best == null || row['total'] < best)) {

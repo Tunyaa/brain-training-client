@@ -1,7 +1,6 @@
 part of 'views.dart';
 
 const _sheetPadding = EdgeInsets.fromLTRB(12, 4, 12, 12);
-const _sheetControls = 56.0 + 34 + 60;
 
 class PaperMetrics {
   const PaperMetrics(this.width, this.height);
@@ -28,16 +27,10 @@ class PaperMetrics {
     );
   }
 
-  Notebook prepare(Size size, DisplayMode display) {
+  Notebook prepare(Size size, DisplayMode display, int length) {
     final available = size.width - _sheetPadding.horizontal;
-    final usable = size.height - _sheetPadding.vertical - _sheetControls;
-    final columns = (available / width).floor().clamp(2, 10).toInt();
-    PaperLayout choose(DisplayMode mode) {
-      final count = mode == DisplayMode.list ? 1 : columns;
-      final step = available / count < width ? height * 1.6 : height;
-      return PaperLayout.choose(mode, (usable / step).floor(), count);
-    }
-
+    PaperLayout choose(DisplayMode mode) =>
+        PaperLayout.choose(mode, length, (available / width).floor());
     return Notebook(choose(display), choose(DisplayMode.table));
   }
 }
@@ -140,33 +133,51 @@ class NotebookView extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text('${book.page + 1} / ${a.paperPages}', style: type(15)),
+                if (a.paperPages > 1)
+                  Text('${book.page + 1} / ${a.paperPages}', style: type(15)),
               ],
             ),
           ),
-          Expanded(
-            child: KeyedSubtree(key: pageKey, child: sheet(book)),
-          ),
-          SizedBox(
-            height: 60,
-            child: Row(
-              children: [
-                if (check && book.page > 0)
-                  IconButton(
-                    tooltip: 'Предыдущая страница',
-                    enableFeedback: false,
-                    onPressed: () => input('previous'),
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                Expanded(
-                  child: KeyedSubtree(
-                    key: pageKey,
-                    child: button(label, () => input(action)),
-                  ),
-                ),
-              ],
+          if (book.layout.display != DisplayMode.single && a.paperPages == 1)
+            Expanded(
+              child: _ScrollSheet(
+                key: pageKey,
+                book: book,
+                children: [
+                  sheet(book),
+                  const SizedBox(height: 12),
+                  button(label, () => input(action)),
+                ],
+              ),
+            )
+          else ...[
+            Expanded(
+              child: KeyedSubtree(
+                key: pageKey,
+                child: SingleChildScrollView(child: sheet(book)),
+              ),
             ),
-          ),
+            SizedBox(
+              height: 60,
+              child: Row(
+                children: [
+                  if (check && book.page > 0)
+                    IconButton(
+                      tooltip: 'Предыдущая страница',
+                      enableFeedback: false,
+                      onPressed: () => input('previous'),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: pageKey,
+                      child: button(label, () => input(action)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -188,36 +199,15 @@ class NotebookView extends StatelessWidget {
         final columnWidth = box.maxWidth / layout.columns;
         final wrap = columnWidth < metrics.width;
         final rowHeight = wrap ? metrics.height * 1.6 : metrics.height;
-        final rows = (a.sheetEnd - a.sheetStart).clamp(1, layout.rows);
-        return SingleChildScrollView(
-          primary: false,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            primary: false,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (int col = 0; col < layout.columns; col++)
-                  SizedBox(
-                    width: columnWidth,
-                    child: Column(
-                      children: [
-                        for (int row = 0; row < rows; row++)
-                          SizedBox(
-                            height: rowHeight,
-                            width: columnWidth,
-                            child: cell(
-                              layout.index(b.page, col, row),
-                              b.checking,
-                              wrap: wrap,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        return Wrap(
+          children: [
+            for (int i = a.sheetStart; i < a.sheetEnd; i++)
+              SizedBox(
+                width: columnWidth,
+                height: rowHeight,
+                child: cell(i, b.checking, wrap: wrap),
+              ),
+          ],
         );
       },
     );
@@ -329,4 +319,46 @@ class NotebookView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ScrollSheet extends StatefulWidget {
+  const _ScrollSheet({super.key, required this.book, required this.children});
+  final Notebook book;
+  final List<Widget> children;
+  @override
+  State<_ScrollSheet> createState() => _ScrollSheetState();
+}
+
+class _ScrollSheetState extends State<_ScrollSheet> {
+  late final controller = ScrollController(
+    initialScrollOffset: widget.book.offset,
+    keepScrollOffset: false,
+  );
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          widget.book.offset = n.metrics.pixels.clamp(
+            0.0,
+            n.metrics.maxScrollExtent,
+          );
+          return false;
+        },
+        child: Scrollbar(
+          controller: controller,
+          child: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: widget.children,
+            ),
+          ),
+        ),
+      );
 }

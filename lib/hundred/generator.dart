@@ -60,17 +60,29 @@ Iterable<Expression> _catalog(Level level) sync* {
         for (final c in _range(1, 20)) {
           final z = _number(sign * c);
           for (final op in const ['+', '−']) {
-            yield (text: '$x × $b $op $c', answer: _apply(sign*a*b, op, c)!);
-            yield (text: '$z $op $a × $b', answer: _apply(sign*c, op, a*b)!);
-            yield (text: '$dividend ÷ $b $op $c', answer: _apply(sign*a, op, c)!);
-            yield (text: '$z $op ${a*b} ÷ $b', answer: _apply(sign*c, op, a)!);
+            yield (
+              text: '$x × $b $op $c',
+              answer: _apply(sign * a * b, op, c)!,
+            );
+            yield (
+              text: '$z $op $a × $b',
+              answer: _apply(sign * c, op, a * b)!,
+            );
+            yield (
+              text: '$dividend ÷ $b $op $c',
+              answer: _apply(sign * a, op, c)!,
+            );
+            yield (
+              text: '$z $op ${a * b} ÷ $b',
+              answer: _apply(sign * c, op, a)!,
+            );
           }
           if (c < 2 || c > 9) continue;
           final product = sign * a * b * c;
           yield (text: '$x × $b × $c', answer: product);
-          yield (text: '${_number(product)} ÷ $b ÷ $c', answer: sign*a);
-          yield (text: '$dividend ÷ $b × $c', answer: sign*a*c);
-          final q = _apply(sign*a*b, '÷', c);
+          yield (text: '${_number(product)} ÷ $b ÷ $c', answer: sign * a);
+          yield (text: '$dividend ÷ $b × $c', answer: sign * a * c);
+          final q = _apply(sign * a * b, '÷', c);
           if (q != null && q.abs() >= 2 && q.abs() <= 9) {
             yield (text: '$x × $b ÷ $c', answer: q);
           }
@@ -91,7 +103,9 @@ final class _Node {
   final _Node? left, right;
 
   _Node.literal(int index, String parent, bool rhs)
-      : op = null, left = null, right = null {
+    : op = null,
+      left = null,
+      right = null {
     final (min, max) = switch (parent) {
       '×' => (2, 12),
       '÷' => rhs ? (2, 12) : (1, 144),
@@ -104,7 +118,9 @@ final class _Node {
   }
 
   _Node.join(String operator, _Node a, _Node b)
-      : op = operator, left = a, right = b {
+    : op = operator,
+      left = a,
+      right = b {
     for (final x in a.counts.entries) {
       for (final y in b.counts.entries) {
         final v = _apply(x.key, operator, y.key);
@@ -143,9 +159,11 @@ final class Scheme {
   late final int count = _root.counts.values.reduce((a, b) => a + b);
 
   Scheme(int sequence, int position)
-      : signs = _ops[RangeError.checkValueInInterval(sequence, 0, 63) ~/ 16] +
-            _ops[sequence ~/ 4 % 4] + _ops[sequence % 4],
-        group = brackets[position];
+    : signs =
+          _ops[RangeError.checkValueInInterval(sequence, 0, 63) ~/ 16] +
+          _ops[sequence ~/ 4 % 4] +
+          _ops[sequence % 4],
+      group = brackets[position];
 
   // Split at the rightmost weakest operator, treating brackets as one term.
   _Node _build(int start, int end, String parent, bool rhs) {
@@ -161,8 +179,11 @@ final class Scheme {
       }
     }
     final op = signs[split];
-    return _Node.join(op, _build(start, split, op, false),
-        _build(split + 1, end, op, true));
+    return _Node.join(
+      op,
+      _build(start, split, op, false),
+      _build(split + 1, end, op, true),
+    );
   }
 
   Expression at(int rank) {
@@ -187,7 +208,9 @@ final class Scheme {
   }
 }
 
-List<Task> generate(Level level, {Random? random}) {
+List<Task> generate(Level level, {Random? random, int count = 100}) {
+  if (!const [25, 50, 100].contains(count))
+    throw ArgumentError.value(count, "count");
   final rng = random ?? Random();
   Expression draw() {
     if (level == Level.five) {
@@ -199,6 +222,6 @@ List<Task> generate(Level level, {Random? random}) {
   }
 
   return List.unmodifiable(
-    List.generate(100, (i) => (number: i + 1, expression: draw())),
+    List.generate(count, (i) => (number: i + 1, expression: draw())),
   );
 }

@@ -10,6 +10,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+class ManualWatch extends Stopwatch {
+  int ms = 0;
+  @override
+  int get elapsedMilliseconds => ms;
+  @override
+  void reset() {
+    super.reset();
+    ms = 0;
+  }
+}
+
 class Memory implements Storage {
   Json? draft, summary;
   @override
@@ -19,6 +30,7 @@ class Memory implements Storage {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
     DisplayMode display = DisplayMode.single,
+    int count = 100,
   }) async {
     draft = attempt == null ? null : jsonDecode(jsonEncode(attempt.toJson()));
     if (result != null) summary = result;
@@ -56,9 +68,11 @@ void main() {
       a,
       mode: AnswerMode.keyboard,
       display: DisplayMode.list,
+      count: 25,
     );
     await db.db.close();
     db = await LocalData.open(path: path);
+    expect(db.count, 25);
     final b = db.draft!;
     expect(b.tasks, a.tasks);
     expect(b.book!.layout.columns, 5);
@@ -116,28 +130,14 @@ void main() {
       expect(store.summary!['errors'], 0);
     },
   );
-  test(
-    'Largest fitting size, fixed original numbering and no missing cells',
-    () {
-      for (final n in [10, 20, 25, 50, 100]) {
-        final plan = PaperLayout.choose(DisplayMode.table, n ~/ 5, 5);
-        expect(plan.capacity, n);
-        expect(PaperLayout.choose(DisplayMode.list, n, 5).capacity, n);
-        final drawn = <int>[];
-        for (int p = 0; p < 100 ~/ n; p++) {
-          for (int c = 0; c < plan.columns; c++) {
-            for (int r = 0; r < plan.rows; r++) {
-              drawn.add(plan.index(p, c, r));
-            }
-          }
-        }
-        expect(drawn, List.generate(100, (i) => i));
+  test('Continuous layouts always include all problems', () {
+    for (final n in [25, 50, 100]) {
+      for (final mode in [DisplayMode.table, DisplayMode.list]) {
+        expect(PaperLayout.choose(mode, n, 2).capacity, n);
       }
-      expect(PaperLayout.choose(DisplayMode.list, 2, 1).capacity, 10);
-      expect(PaperLayout.choose(DisplayMode.table, 13, 2).capacity, 25);
-      expect(PaperLayout.choose(DisplayMode.single, 100, 10).capacity, 1);
-    },
-  );
+    }
+    expect(PaperLayout.choose(DisplayMode.single, 100, 10).capacity, 1);
+  });
 
   test(
     'Resume page, undo marks across pages, repeat errors and finish once',
@@ -148,7 +148,6 @@ void main() {
       a.paperAction('forward');
       a = Attempt.restore(jsonDecode(jsonEncode(a.toJson())));
       expect(a.sheetRange, '№ 41–60');
-      expect(a.book!.layout.index(2, 1, 0), 50);
       expect(a.paperAction('check'), isFalse);
       a.paperAction('forward');
       a.paperAction('forward');
@@ -220,19 +219,45 @@ void main() {
           expect(find.byKey(const ValueKey('paper-1')), findsOneWidget);
           expect(find.text(paperText(a.current, true)), findsNothing);
           expect(find.text('Подтвердить  ↵'), findsNothing);
-          await t.tap(find.text('Далее'));
-          await t.pump();
-          expect(memory.draft!['book']['page'], 1);
+          if (mode == DisplayMode.single) {
+            await t.tap(find.text('Далее'));
+            await t.pump();
+            expect(memory.draft!['book']['page'], 1);
+          } else {
+            expect(find.text('Далее'), findsNothing);
+            expect(find.text('Готово').hitTestable(), findsNothing);
+            await t.drag(
+              find.byKey(const ValueKey('paper-1')),
+              const Offset(0, -280),
+            );
+            await t.pumpAndSettle();
+            expect(
+              find.byKey(const ValueKey('paper-1')).hitTestable(),
+              findsNothing,
+            );
+          }
           await t.tap(find.byTooltip('Пауза'));
           await t.pumpAndSettle();
           await t.scrollUntilVisible(find.text('Продолжить'), 80);
           await t.tap(find.text('Продолжить'));
           await t.pump();
           await t.pump(const Duration(milliseconds: 1500));
-          expect(
-            find.byKey(ValueKey('paper-${a.book!.layout.capacity + 1}')),
-            findsOneWidget,
-          );
+          if (mode == DisplayMode.single) {
+            expect(find.byKey(const ValueKey('paper-2')), findsOneWidget);
+          } else {
+            expect(
+              find.byKey(const ValueKey('paper-1')).hitTestable(),
+              findsNothing,
+            );
+            await t.ensureVisible(find.text('Готово'));
+            await t.pump();
+            await t.tap(find.text('Готово'));
+            await t.pump();
+            expect(
+              find.byKey(const ValueKey('paper-1')).hitTestable(),
+              findsOneWidget,
+            );
+          }
           await t.tap(find.byTooltip('Пауза'));
           await t.pumpAndSettle();
         }
@@ -243,40 +268,43 @@ void main() {
   testWidgets('Sheet stays in place during review; mistakes open a new table', (
     t,
   ) async {
-    final a = make(const PaperLayout(DisplayMode.list, 10, 1));
+    final watch = ManualWatch();
+    final a = make(const PaperLayout(DisplayMode.list, 100, 1));
     final store = Memory();
-    await t.pumpWidget(Training(store, Level.one, a, [], mode: a.mode));
+    await t.pumpWidget(
+      Training(store, Level.one, a, [], stopwatch: watch, mode: a.mode),
+    );
     await t.tap(find.text('Продолжить'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 1500));
     final first = find.byKey(const ValueKey('paper-1'));
     final position = t.getCenter(first);
     Future<void> tap(String s) async {
+      await t.ensureVisible(find.text(s));
+      await t.pump();
       await t.tap(find.text(s));
       await t.pump();
     }
 
-    for (int i = 1; i < 10; i++) {
-      await tap('Далее');
-    }
     await tap('Готово');
     final frozen = a.elapsed;
+    expect(watch.isRunning, isFalse);
     expect(t.getCenter(first), position);
     expect(find.text(paperText(a.tasks.first, true)), findsWidgets);
     await t.tap(first);
     await t.pump();
-    for (int i = 1; i < 10; i++) {
-      await tap('Далее');
-    }
+
     await tap('Подтвердить проверку');
     expect(find.text(paperText(a.tasks.first, true)), findsNothing);
     expect(a.correcting, isTrue);
+    expect(watch.isRunning, isTrue);
+    watch.ms = 3500;
     expect(a.book!.layout.display, DisplayMode.table);
     await tap('Готово');
     await tap('Подтвердить проверку');
     await t.pumpAndSettle();
     expect(store.draft, isNull);
-    expect(store.summary!['elapsed'], frozen);
+    expect(store.summary!['elapsed'], frozen + 3500);
     expect(store.summary!['accuracy'], 99);
   });
 }

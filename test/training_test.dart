@@ -28,6 +28,11 @@ void answer(Attempt a, int n) {
   a.confirm();
 }
 
+class RetryWatch extends Stopwatch {
+  @override
+  int get elapsedMilliseconds => 3000;
+}
+
 class Memory implements Storage {
   Json? saved;
   Attempt? draft;
@@ -38,6 +43,7 @@ class Memory implements Storage {
     Json? result,
     AnswerMode mode = AnswerMode.keyboard,
     DisplayMode display = DisplayMode.single,
+    int count = 100,
   }) async {
     saved = result;
     draft = attempt;
@@ -45,6 +51,50 @@ class Memory implements Storage {
 }
 
 void main() {
+  for (final size in [25, 50, 100]) {
+    test('Length $size survives restore, retry and record filtering', () {
+      var a = Attempt(
+        Level.one,
+        DateTime.now(),
+        false,
+        generate(Level.one, count: size),
+      );
+      answer(a, a.current.expression.answer + 1);
+      a = Attempt.restore(jsonDecode(jsonEncode(a.toJson())));
+      for (int i = 1; i < size; i++) {
+        answer(a, a.current.expression.answer);
+      }
+      expect(a.correcting, isTrue);
+      expect(a.current.number, 1);
+      answer(a, a.current.expression.answer);
+      final result = a.summary(DateTime.now(), null);
+      expect(result['accuracy'], 100 - 100 ~/ size);
+      final perfect = {...result, 'errors': 0, 'total': 42000};
+      expect(recordFor([perfect], Level.one, size), 42000);
+      expect(recordFor([perfect], Level.one, size == 25 ? 50 : 25), isNull);
+    });
+  }
+  testWidgets('Length selection starts a shorter attempt', (t) async {
+    final store = Memory();
+    await t.pumpWidget(Training(store, Level.one, null, []));
+    await t.tap(find.text('Настроить'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('25'), 100);
+    await t.pumpAndSettle();
+    await t.tap(find.text('25'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.byTooltip('Назад'), -100);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Назад'));
+    await t.pumpAndSettle();
+    expect(find.text('25 примеров'), findsOneWidget);
+    await t.tap(find.text('Начать'));
+    await t.pump();
+    expect(store.draft!.tasks.length, 25);
+    await t.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: Semantics()),
+    );
+  });
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
@@ -282,7 +332,9 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     final a = written(100)..elapsed = 160000;
     final memory = Memory();
-    await t.pumpWidget(Training(memory, Level.one, a, [], mode: a.mode));
+    await t.pumpWidget(
+      Training(memory, Level.one, a, [], stopwatch: RetryWatch(), mode: a.mode),
+    );
     await t.tap(find.text('Продолжить'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 1500));
@@ -308,12 +360,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Подтвердить проверку'));
     await t.pumpAndSettle();
-    expect(memory.saved!['total'], 160000);
+    expect(memory.saved!['total'], 163000);
     expect(memory.saved!['accuracy'], 99);
     expect(memory.saved!['errors'], 1);
     expect(memory.draft, isNull);
     expect(a.drawings, isEmpty);
-    expect(find.text('02:40'), findsOneWidget);
+    expect(find.text('02:43'), findsOneWidget);
   });
 
   testWidgets('Cancel or discard a paused attempt', (t) async {
