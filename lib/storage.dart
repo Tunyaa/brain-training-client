@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'digits.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'hundred/attempt.dart';
@@ -18,6 +19,7 @@ abstract interface class Storage {
 class LocalData implements Storage {
   LocalData(this.db);
   final Database db;
+  late final search = SearchData(db);
   Level level = Level.one;
   AnswerMode mode = AnswerMode.keyboard;
   DisplayMode display = DisplayMode.single;
@@ -26,10 +28,14 @@ class LocalData implements Storage {
   final List<Json> history = [];
 
   static Future<LocalData> open({String path = 'training.db'}) async {
+    const searchSchema =
+        'CREATE TABLE digit_search (id TEXT PRIMARY KEY, data TEXT NOT NULL)';
     final db = await openDatabase(
       path,
-      version: 4,
+      version: 5,
+
       onUpgrade: (db, old, _) async {
+        await db.execute(searchSchema);
         if (old < 4)
           await db.execute(
             "ALTER TABLE state ADD COLUMN count INTEGER NOT NULL DEFAULT 100",
@@ -45,6 +51,7 @@ class LocalData implements Storage {
           );
       },
       onCreate: (db, version) async {
+        await db.execute(searchSchema);
         await db.execute(
           "CREATE TABLE state (id INTEGER PRIMARY KEY, level INTEGER, count INTEGER NOT NULL DEFAULT 100, draft TEXT, mode TEXT NOT NULL DEFAULT 'keyboard', display TEXT NOT NULL DEFAULT 'single')",
         );
@@ -54,6 +61,7 @@ class LocalData implements Storage {
       },
     );
     final data = LocalData(db);
+    await data.search.load();
     final state = await db.query('state');
     if (state.isNotEmpty) {
       data.count = state.single["count"] as int;

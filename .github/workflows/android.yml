@@ -30,15 +30,32 @@ jobs:
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 10"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.practice.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.practice.brain_training"' android/app/build.gradle.kts
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 11"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.digits.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.digits.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
+      - name: Verify APK before upload
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+          apk=brain-training.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          package=$(awk -F '"' '/^[[:space:]]*applicationId = "/ {print $2}' android/app/build.gradle.kts)
+          [[ -n "$package" && "$version" == *+* ]]
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='$package' versionCode='${version#*+}' versionName='${version%+*}'" "$RUNNER_TEMP/badging.txt"
+          grep '^launchable-activity:' "$RUNNER_TEMP/badging.txt"
+          sha256sum "$apk" | tee brain-training.apk.sha256
+          echo "MindKata $version · $package · $(cat brain-training.apk.sha256)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: brain-training-android
-          path: brain-training.apk
+          path: |
+            brain-training.apk
+            brain-training.apk.sha256
           if-no-files-found: error
   preview:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -53,6 +70,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: brain-training-android
+      - run: sha256sum --check brain-training.apk.sha256
       - name: Publish Android preview
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,6 +84,6 @@ jobs:
               exit 0
             fi
           fi
-          gh release create "$tag" brain-training.apk --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "MindKata · 100 примеров · $tag" \
-            --notes "Выбор 25, 50 или 100 примеров. Прокрутка тетради и учёт времени исправлений. Отдельная установка и история, временная тестовая подпись."
+          gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · 110 примеров · $tag" \
+            --notes "Поиск цифр на трёх уровнях, пауза и история. Сохранены все режимы «100 примеров». Отдельная установка и история, временная тестовая подпись."

@@ -104,6 +104,7 @@ class Home extends StatelessWidget {
     this.discard,
     this.settings,
     this.log, {
+    this.search,
     super.key,
   });
   final Level level;
@@ -113,6 +114,7 @@ class Home extends StatelessWidget {
   final bool finished;
   final List<Json> history;
   final VoidCallback start, discard, settings, log;
+  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +138,7 @@ class Home extends StatelessWidget {
             ),
           ],
         ),
+        if (search != null) button('Поиск цифр', search, light: true),
         SizedBox(height: compact ? 8 : 32),
         Text(
           a != null
