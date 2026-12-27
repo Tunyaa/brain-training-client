@@ -105,6 +105,7 @@ class Home extends StatelessWidget {
     this.settings,
     this.log, {
     this.search,
+    this.buy,
     super.key,
   });
   final Level level;
@@ -114,7 +115,7 @@ class Home extends StatelessWidget {
   final bool finished;
   final List<Json> history;
   final VoidCallback start, discard, settings, log;
-  final VoidCallback? search;
+  final VoidCallback? search, buy;
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +139,16 @@ class Home extends StatelessWidget {
             ),
           ],
         ),
-        if (search != null) button('Поиск цифр', search, light: true),
+        if (search != null)
+          Row(
+            children: [
+              Expanded(child: button('Поиск цифр', search, light: true)),
+              if (buy != null) ...[
+                const SizedBox(width: 8),
+                Expanded(child: button('Покупки', buy, light: true)),
+              ],
+            ],
+          ),
         SizedBox(height: compact ? 8 : 32),
         Text(
           a != null

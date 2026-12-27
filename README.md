@@ -1,6 +1,16 @@
 # MindKata
 
-«100 примеров» и «Поиск цифр» · Android · 0.1.0-alpha.11
+MindKata · Android · 0.1.0-alpha.12
+
+## Сравнение выгодности покупки / Best buy
+
+Откройте «Покупки» и выберите упаковку с минимальной ценой за килограмм. На уровнях 1–3 сравнивайте 2, 3 или 4 упаковки. Подсветка длится полсекунды и не входит во время. При ошибке задание не повторяется. В ежедневном режиме 10 сравнений, в свободном — 5, 10 или 20. Безошибочные рекорды разделены по режиму, уровню и объёму. Ежедневную попытку можно продолжить до конца дня. Выход из свободной тренировки после подтверждения сохраняет ежедневный прогресс.
+
+Open «Покупки» and tap the pack with the lowest exact price per kilogram. Levels 1–3 show two to four packs. Feedback lasts half a second outside the timer. Errors never add tasks or time. Daily runs have ten rounds. Practice offers five, ten or twenty. Only flawless runs set records within the same mode, level and length. Resume daily progress on the same day. Discarding practice preserves the daily draft.
+
+В этой сборке режимы запускаются отдельно. В базовой alpha.11 ещё нет общего редактора программы, случайного выбора, автоматических переходов и упражнения № 14. Общие правила массы и модель упаковки вынесены в lib/shopping.dart.
+
+This preview launches modes independently. The alpha.11 base lacks the shared program editor, random slots, automatic transitions and exercise 14. Shared pack weights and exact price comparisons live in lib/shopping.dart.
 
 ## Поиск цифр / Digit search
 

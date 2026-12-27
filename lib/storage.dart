@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'digits.dart';
+import 'best_buy.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'hundred/attempt.dart';
@@ -19,6 +20,7 @@ abstract interface class Storage {
 class LocalData implements Storage {
   LocalData(this.db);
   final Database db;
+  late final buy = BuyData(db);
   late final search = SearchData(db);
   Level level = Level.one;
   AnswerMode mode = AnswerMode.keyboard;
@@ -62,6 +64,7 @@ class LocalData implements Storage {
     );
     final data = LocalData(db);
     await data.search.load();
+    await data.buy.load();
     final state = await db.query('state');
     if (state.isNotEmpty) {
       data.count = state.single["count"] as int;
