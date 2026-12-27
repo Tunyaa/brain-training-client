@@ -6,6 +6,7 @@ import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
 import 'ink_reader.dart';
 import 'storage.dart';
+import 'search_page.dart';
 import 'views.dart';
 
 Future<void> main() async {
@@ -358,6 +359,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       },
       () => setState(() => screen = Screen.settings),
       () => setState(() => screen = Screen.history),
+      search: widget.store is LocalData
+          ? () => Navigator.of(inner).push(
+              MaterialPageRoute(
+                builder: (_) => SearchPage((widget.store as LocalData).search),
+              ),
+            )
+          : null,
     ),
     Screen.settings => Settings(
       count,

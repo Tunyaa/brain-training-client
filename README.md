@@ -1,6 +1,16 @@
 # MindKata
 
-«100 примеров» · Android · 0.1.0-alpha.10
+«100 примеров» и «Поиск цифр» · Android · 0.1.0-alpha.11
+
+## Поиск цифр / Digit search
+
+На главном экране откройте «Поиск цифр». Выберите уровень и найдите все вхождения образца на поле 5×6, 7×9 или 8×12. Зелёная отметка остаётся, красная исчезает через 500 мс. Ошибки не добавляют время. После паузы или перезапуска в тот же день нажмите «Продолжить». Отсчёт и пауза не входят в результат. История поиска находится под настройками уровня. Только первое завершение поиска за день может дать рекорд своего уровня, если нет ошибок. Повторы свободные. Сброс не затрагивает сотню.
+
+Open «Поиск цифр» on the home screen and find all matches on a 5×6, 7×9 or 8×12 board. Green marks persist. Red marks last 500 ms. Errors add no time. Resume offline on the same day, including after a restart. Pauses and countdowns are excluded. Search history appears below the level selector. Only the first completed search of the day can set a level record if flawless. Repeats are free practice. Discarding a search leaves arithmetic intact.
+
+The preview uses a temporary signing key and a separate Android package. Keep older builds installed to retain their history. There is no automatic transfer. Run flutter analyze and flutter test with Flutter 3.35.7.
+
+## 100 примеров / Arithmetic
 
 В настройках выберите 25, 50 или 100 примеров. Выбор сохраняется для следующих тренировок. Рекорды учитываются отдельно для каждого уровня и количества примеров. В зачёт идёт только первая тренировка дня без ошибок. Секундомер работает при решении и исправлениях. Пауза и сверка в итоговое время не входят.
 
@@ -87,9 +97,9 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните `python3 tool/install_ink.py` и `flutter build apk --release`.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main для версии v0.1.0-alpha.10 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.11 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.10 отдельный идентификатор dev.tunyaa.practice.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.11 отдельный идентификатор dev.tunyaa.digits.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 
