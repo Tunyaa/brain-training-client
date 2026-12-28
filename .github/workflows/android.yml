@@ -30,9 +30,9 @@ jobs:
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 11"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.digits.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.digits.brain_training"' android/app/build.gradle.kts
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 13"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.pricekg.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.pricekg.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - name: Verify APK before upload
@@ -85,5 +85,5 @@ jobs:
             fi
           fi
           gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "MindKata · 110 примеров · $tag" \
-            --notes "Поиск цифр на трёх уровнях, пауза и история. Сохранены все режимы «100 примеров». Отдельная установка и история, временная тестовая подпись."
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · Расчёт стоимости килограмма · $tag" \
+            --notes "Расчёт стоимости килограмма на трёх уровнях. Ежедневная и свободная тренировки. Сохранены все режимы «100 примеров». Отдельная установка и история, временная тестовая подпись."
