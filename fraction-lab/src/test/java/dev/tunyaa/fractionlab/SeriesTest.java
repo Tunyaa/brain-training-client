@@ -42,7 +42,7 @@ public class SeriesTest {
         s.stop(10);
         s.finish(0,"5",4);
         s.start(100);
-        for (int i=1;i<Series.count;i++) s.submit(new ArrayList<>(first),110);
+        for (int i=1;i<s.count;i++) s.submit(new ArrayList<>(first),110);
         assertEquals(20,s.time(900));
         for (int i=25;i>1;i--) s.finish(i,i==5?"1 3/4":s.rows.get(i).expected,10);
         assertFalse(s.ready());
@@ -92,5 +92,34 @@ public class SeriesTest {
         s.finish(0,r);
         assertTrue(s.report().contains("улучшено 0, ухудшено 1"));
         assertTrue(s.report().contains("v0.1 → 5"));
+    }
+    @Test public void extendedConditionsAndCorrections() {
+        Series s=new Series(true);
+        assertEquals(36,s.count);
+        assertEquals(26,new Series().count);
+        s.start(0);
+        for (int i=0;i<s.count;i++) {
+            assertFalse(s.hint().isEmpty());
+            assertEquals(Series.conditions[i/4],s.condition(i));
+            if (i>=8) assertEquals(s.rows.get(i-4).expected,s.prompt());
+            assertEquals(i,s.submit(Arrays.asList(stroke(1,2,3,4)),i+1));
+        }
+        assertFalse(s.ready());
+        for (int i=35;i>=0;i--) s.finish(i,i==8?"74":s.rows.get(i).expected,1);
+        assertTrue(s.ready());
+        assertEquals(36,s.time(120));
+        String report=s.report();
+        assertTrue(report.contains("Основные · 36 · форма 35/36"));
+        assertTrue(report.contains("Короткая черта · 4 · форма 3/4"));
+        assertTrue(report.contains("Плотная запись · 4 · форма 4/4"));
+        assertTrue(report.contains("смешанные · 9"));
+        assertFalse(report.contains("контроль ·"));
+        s.correcting=8;
+        s.start(200);
+        assertEquals("7/4",s.prompt());
+        s.submit(Arrays.asList(stroke(1,2,3,4)),220);
+        s.finish(36,"7/4",2);
+        assertTrue(s.report().contains("исправления · 1"));
+        assertTrue(s.report().contains("Короткая черта · 4 · форма 3/4"));
     }
 }

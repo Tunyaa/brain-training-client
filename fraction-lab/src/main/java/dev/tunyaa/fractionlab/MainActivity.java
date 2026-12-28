@@ -106,10 +106,11 @@ public final class MainActivity extends Activity {
     void home() {
         root.removeAllViews();
         root.addView(label("Модель готова · можно без сети",15));
-        root.addView(label("Дроби · 0.2",36));
+        root.addView(label("Дроби · 0.3",36));
         root.addView(sample("1 3/4",34));
-        root.addView(label("Перепишите 13 образцов обычным темпом, затем те же 13 быстро.\n\nПишите пальцем. Черту проведите отдельным штрихом. В конце каждого круга повторите даже неполные записи.",17));
-        row(button("Начать серию",this::write));
+        root.addView(label("Пишите пальцем. Проводите черту отдельным штрихом. В расширенной серии следуйте подсказке под образцом.",17));
+        row(button("Расширенная · "+new Series(true).count,()->{series=new Series(true);write();}));
+        row(button("Базовая · "+new Series().count,()->{series=new Series();write();}));
     }
     View sample(String s,int size) {
         if (!s.contains("/")) return label(s,size);
@@ -142,10 +143,10 @@ public final class MainActivity extends Activity {
         clock=label("",16);
         row(clock,button("Пауза",this::pause));
         root.addView(label(series.correcting>=0?"Исправление № "+(series.correcting+1):
-            (n+1)+" / 26   ·   "+(n<13?"Обычный темп":"Быстрый темп"),17));
+            (n+1)+" / "+series.count+"   ·   "+series.condition(n),17));
         String target=series.prompt();
         root.addView(sample(target,38),new LinearLayout.LayoutParams(-1,0,1));
-        root.addView(label(Series.issue(target).isEmpty()?"Перепишите образец":"Контроль · повторите как есть",15));
+        root.addView(label(series.hint(),15));
         if (pad==null) pad=new Pad();
         root.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
         row(button("Очистить",()->{ if (pad!=null && pad.active==null) pad.reset(); }),
@@ -210,7 +211,7 @@ public final class MainActivity extends Activity {
     void review() {
         root.removeAllViews();
         Series.Entry e=series.rows.get(reviewIndex);
-        root.addView(label("Разбор   "+(reviewIndex+1)+" / "+series.rows.size(),19));
+        root.addView(label("Разбор   "+(reviewIndex+1)+" / "+series.rows.size()+" · "+series.condition(e.id),16));
         row(label("Образец",14),label("Прочитано",14));
         row(sample(e.expected,24),sample(e.result,24));
         Pad preview=new Pad();

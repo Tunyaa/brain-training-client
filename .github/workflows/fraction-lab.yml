@@ -46,4 +46,4 @@ jobs:
           gh release create "fraction-ink-$GITHUB_RUN_NUMBER" MindKata-Fractions.apk SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "MindKata · Дроби · Тест #$GITHUB_RUN_NUMBER" \
-            --notes "Отдельный APK с тестовой подписью. Загрузите модель, включите авиарежим и перепишите 26 образцов. Скопируйте отчёт до завершения. Standalone debug APK. Download the model once, try 26 samples offline and copy the report before finishing."
+            --notes "Отдельный APK с тестовой подписью. Загрузите модель, включите авиарежим и выберите «Расширенная · 36» или «Базовая · 26». Скопируйте отчёт до завершения. Standalone debug APK. Download the model once, try 36 extended or 26 basic samples offline and copy the report before finishing."

@@ -1,12 +1,18 @@
 # MindKata · Дроби · Тест / Fraction Ink Lab
 
-## Проверка на Android
+## 0.3 · Расширенная серия / Extended series
+
+Выберите «Расширенная · 36». Первые четыре образца проверяют трёхзначные числа до 250. Затем восемь раз повторяются 7/4, 17/7, 123/245 и 12 5/16. Следуйте подсказке под образцом. Пишите в привычном темпе. Меняйте только указанный параметр. В отчёте отдельно показаны тип числа и условие записи. Это два среза одних и тех же 36 попыток. Условие обозначает инструкцию, соблюдение которой автоматически не проверяется. Алгоритм остался от 0.2.
+
+Select the upper button for 36 prompts. Four large numbers are followed by eight blocks with the same four samples. Write naturally, then use a short, long or slanted bar, draw the bar first or last, start with the denominator and finally write tightly. Follow one instruction at a time. Type and condition summaries cover the same attempts. Conditions are requested styles, not measured compliance. Recognition is unchanged from 0.2.
+
+## Проверка на Android · Базовая серия
 
 Спецификация 1.23, этап 07. Установите MindKata-Fractions.apk рядом с клиентом и «Почерком». Для первой загрузки модели нужен интернет. После «Модель готова» включите авиарежим. Перепишите 13 образцов обычно и 13 быстро. В одном круге рисуйте черту первой, в другом последней. Последние три записи каждого круга намеренно неполные или с нулевым знаменателем.
 
 После «Далее» проверка идёт в фоне. На разборе сравните образец, почерк и чтение. Отметьте ошибки чтения. Для подтверждённого пропуска или нуля можно переписать корректный образец без штрафа. Время идёт только при вводе. Скопируйте отчёт до «Завершить». В отчёте сравнение с образцом автоматическое, отметки независимы. Контрольные записи и исправления считаются отдельно. Штрихи хранятся только в памяти до завершения разбора. При уничтожении процесса серия теряется.
 
-## Android test
+## Android test · Basic series
 
 Specification 1.23, stage 07. Install the separate debug APK (dev.tunyaa.fractionlab, Android 6+). Download the model once. Switch to airplane mode when ready. Copy 13 samples normally and 13 quickly. Try drawing the bar first and last. Copy the three deliberately invalid samples per round exactly.
 
