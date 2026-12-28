@@ -13,7 +13,7 @@ final class Series {
         final int id, group, source;
         final String expected;
         final List<Stroke> ink;
-        String result;
+        String result, previous, mode;
         long ms;
         boolean flagged;
         Entry(int id, int source, String expected, List<Stroke> ink) {
@@ -46,9 +46,17 @@ final class Series {
         correcting=-1;
         return id;
     }
+    void finish(int id,Reader.Reading reading) {
+        Entry e=rows.get(id);
+        if (e.result!=null) return;
+        e.previous=reading.previous;
+        e.mode=reading.mode;
+        finish(id,reading.result,reading.ms);
+    }
     void finish(int id,String result,long ms) {
         Entry e=rows.get(id);
         if (e.result!=null) return;
+        if (e.previous==null) e.previous=result;
         e.result=result;
         e.ms=ms;
         pending--;
@@ -78,14 +86,18 @@ final class Series {
         return x[0].multiply(y[1]).equals(y[0].multiply(x[1]));
     }
     String report() {
-        StringBuilder out=new StringBuilder("MindKata · Fraction Lab 0.1 · "+elapsed+" мс ввода\n");
+        StringBuilder out=new StringBuilder("MindKata · Fraction Lab 0.2 · "+elapsed+" мс ввода\n");
         for (int i=-1;i<groups.length;i++) {
-            int n=0,exact=0,value=0,unknown=0,flags=0;
+            int n=0,exact=0,value=0,unknown=0,flags=0,old=0,gained=0,lost=0;
             long total=0;
             for (Entry e:rows) {
                 if (i<0 ? e.group>=4 : e.group!=i) continue;
                 n++;
-                if (e.expected.equals(e.result)) exact++;
+                boolean before=e.expected.equals(e.previous), after=e.expected.equals(e.result);
+                if (before) old++;
+                if (after) exact++;
+                if (after && !before) gained++;
+                if (before && !after) lost++;
                 if (equal(e.expected,e.result)) value++;
                 if (e.result.equals("?")) unknown++;
                 if (e.flagged) flags++;
@@ -93,13 +105,14 @@ final class Series {
             }
             if (n>0) out.append(i<0?"Основные":groups[i]).append(" · "+n+" · форма "+exact+"/"+n+
                 " ("+Math.round(100.0*exact/n)+"%)"+(i==4?"":" · значение "+value+"/"+n)+
-                " · отказ "+unknown+" · отмечено "+flags+" · среднее "+total/n+" мс\n");
+                " · v0.1 "+old+"/"+n+" (улучшено "+gained+", ухудшено "+lost+") · отказ "+unknown+" · отмечено "+flags+" · среднее "+total/n+" мс\n");
         }
         for (Entry e:rows) {
             out.append("#"+(e.id+1)+(e.source>=0?" повтор #"+(e.source+1):e.id<samples.length?" обычно":" быстро")+
                 " "+e.expected+" → "+e.result+" "+issue(e.result)+
                 (!e.expected.equals(e.result) && equal(e.expected,e.result)?" равно, другая форма":"")+
-                " "+e.ms+" мс"+(e.flagged?" [ошибка чтения]":"")+"\n");
+                " "+e.ms+" мс · "+e.mode+(!e.result.equals(e.previous)?" · v0.1 → "+e.previous:"")+
+                (e.flagged && e.expected.equals(e.result)?" [отметка при совпадении]":e.flagged?" [ошибка чтения]":"")+"\n");
         }
         return out.toString();
     }

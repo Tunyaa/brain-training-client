@@ -106,7 +106,7 @@ public final class MainActivity extends Activity {
     void home() {
         root.removeAllViews();
         root.addView(label("Модель готова · можно без сети",15));
-        root.addView(label("Дроби",36));
+        root.addView(label("Дроби · 0.2",36));
         root.addView(sample("1 3/4",34));
         root.addView(label("Перепишите 13 образцов обычным темпом, затем те же 13 быстро.\n\nПишите пальцем. Черту проведите отдельным штрихом. В конце каждого круга повторите даже неполные записи.",17));
         row(button("Начать серию",this::write));
@@ -196,15 +196,10 @@ public final class MainActivity extends Activity {
             root.addView(label("Завершаем проверку…",20));
         }
         worker.execute(()->{
-            long start=elapsedRealtime();
-            String result;
-            try { result=Reader.read(ink,this::digits); }
-            catch (Exception ex) { result="?"; }
-            String text=result;
-            long duration=elapsedRealtime()-start;
+            Reader.Reading reading=Reader.compare(ink,this::digits);
             runOnUiThread(()->{
                 if (isDestroyed()) return;
-                series.finish(id,text,duration);
+                series.finish(id,reading);
                 if (waiting && series.ready()) {
                     waiting=false;
                     review();
@@ -226,7 +221,7 @@ public final class MainActivity extends Activity {
         String status=e.expected.equals(e.result)?"Точно":Series.equal(e.expected,e.result)?"Равно, другая форма":"Расхождение";
         root.addView(label(status+" · "+e.ms+" мс"+(issue.isEmpty()?"":" · "+issue),15));
         CheckBox mark=new CheckBox(this);
-        mark.setText("Ошибка распознавания");
+        mark.setText(e.expected.equals(e.result) ? "Прочитано иначе, чем я написал(а)" : "Ошибка распознавания");
         mark.setChecked(e.flagged);
         mark.setOnCheckedChangeListener((b,v)->{e.flagged=v;review();});
         root.addView(mark);

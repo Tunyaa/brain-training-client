@@ -60,4 +60,37 @@ public class SeriesTest {
         assertTrue(first.isEmpty());
         assertTrue(s.rows.isEmpty());
     }
+    @Test public void recoverStackedRowsWithoutPrompt() {
+        Stroke bar=stroke(100,60,40,40), top=stroke(50,5,80,40),
+            bottom=stroke(50,60,90,95), left=stroke(15,10,49,80);
+        for (String[] row:new String[][]{{"","7","4"},{"","17","7"},{"1","3","4"},
+                {"2","3","7"},{"1","3","0"}}) {
+            List<Stroke> ink=new ArrayList<>(Arrays.asList(bottom,top,bar));
+            if (!row[0].isEmpty()) ink.add(left);
+            Reader.Reading r=Reader.compare(ink,part->part.size()>1 ? String.join("",row) :
+                part.contains(top)?row[1]:part.contains(bottom)?row[2]:row[0]);
+            assertEquals(String.join("",row),r.previous);
+            assertEquals((row[0]+" "+row[1]+"/"+row[2]).trim(),r.result);
+            assertTrue(r.mode.contains("доп."));
+        }
+    }
+
+    @Test public void shortBarAndTouchingDigit() {
+        Stroke bar=stroke(30,100,65,100);
+        assertEquals("7/4",Reader.read(Arrays.asList(stroke(38,10,58,105),bar,stroke(36,111,59,201)),
+            part->part.get(0).top<100?"7":"4"));
+        assertNull(Reader.recover(Arrays.asList(stroke(40,0,42,90),bar,stroke(45,50,45,150))));
+        assertNull(Reader.recover(Arrays.asList(stroke(40,0,42,90),bar)));
+    }
+    @Test public void pairedReport() {
+        Series s=new Series();
+        s.start(0);
+        Reader.Reading r=new Reader.Reading();
+        r.previous="5";
+        r.result="1/2";
+        s.submit(Arrays.asList(stroke(0,0,5,5)),5);
+        s.finish(0,r);
+        assertTrue(s.report().contains("улучшено 0, ухудшено 1"));
+        assertTrue(s.report().contains("v0.1 → 5"));
+    }
 }

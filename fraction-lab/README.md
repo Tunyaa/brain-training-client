@@ -21,3 +21,9 @@ Use nonnegative numbers, leave a gap after the whole part and draw a detached ba
 Build and test / Сборка и тесты (JDK 17, Gradle 8.11.1, Android SDK 35)
 
     gradle -p fraction-lab testDebugUnitTest assembleDebug
+
+## 0.2
+
+Если первый проход не нашёл черту, второй ищет наклонный или короткий штрих между двумя рядами цифр. Для сравнения версия 0.1 проверяет ту же запись при изменении разбиения. Для одинакового разбиения используется общее чтение. Время не включает сравнительное чтение. Числа после «черта» или «доп. проверка» обозначают количество штрихов целой части, числителя и знаменателя. Отметьте совпавшую запись только если действительно написали другое число.
+
+A second pass checks for slanted or short bars between two aligned rows when the first pass finds no bar. The 0.1 baseline reads the same ink separately only when grouping differs. Identical layouts share one reading. Latency excludes the baseline. Counts describe strokes in whole, numerator and denominator groups. Flag a matching prompt only if the actual handwriting differs.
