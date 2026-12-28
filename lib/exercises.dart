@@ -56,6 +56,37 @@ final exercises = <String, Exercise>{
     (d, free) => ArithmeticSettings(d, free),
     levelOffset: 1,
   ),
+  price: Exercise(
+    'Расчёт стоимости килограмма',
+    'Покупки',
+    Icons.scale_outlined,
+    (data, free) {
+      final d = data.kg;
+      final a = d.draft;
+      final n = a?.tasks.length ?? (free ? d.count : 10);
+      final progress = a == null || a.onPaper
+          ? ''
+          : ' · ${a.submitted.clamp(0, n)}/$n';
+      return 'Уровень ${(a?.level ?? d.level).index + 1} · $n заданий$progress';
+    },
+    (d) => d.kg.history,
+    (data, s) {
+      final d = data.kg;
+      return Training(
+        d,
+        d.level,
+        d.draft,
+        d.history,
+        count: s.free ? d.count : 10,
+        mode: d.mode,
+        display: d.display,
+        session: s,
+        kilograms: true,
+      );
+    },
+    (d, free) => ArithmeticSettings(d.kg, free, kilograms: true),
+    levelOffset: 1,
+  ),
   'best-buy': Exercise(
     'Сравнение выгодности покупки',
     'Покупки',
@@ -104,16 +135,26 @@ String label(String rule) =>
     (rule == '?' ? 'Случайное упражнение' : 'Случайное · ${rule.substring(1)}');
 
 class ArithmeticSettings extends StatefulWidget {
-  const ArithmeticSettings(this.data, this.free, {super.key});
-  final LocalData data;
+  const ArithmeticSettings(
+    this.data,
+    this.free, {
+    this.kilograms = false,
+    super.key,
+  });
+  final TrainingData data;
+  final bool kilograms;
   final bool free;
   @override
   State<ArithmeticSettings> createState() => _ArithmeticSettingsState();
 }
 
 class _ArithmeticSettingsState extends State<ArithmeticSettings> {
-  LocalData get d => widget.data;
-  late var count = widget.free ? d.count : 100;
+  TrainingData get d => widget.data;
+  late var count = widget.free
+      ? d.count
+      : widget.kilograms
+      ? 10
+      : 100;
   late var level = d.level;
   late var mode = d.mode;
   late var display = d.display;
@@ -135,6 +176,7 @@ class _ArithmeticSettingsState extends State<ArithmeticSettings> {
               (v) => setState(() => level = v),
               () => Navigator.pop(context),
               fixed: !widget.free,
+              kilograms: widget.kilograms,
             ),
           ),
           FilledButton(

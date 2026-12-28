@@ -30,9 +30,9 @@ jobs:
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 26"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.buyprogram.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.buyprogram.brain_training"' android/app/build.gradle.kts
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 27"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.kgprogram.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.kgprogram.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - name: Verify APK before upload
@@ -86,4 +86,4 @@ jobs:
           fi
           gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "MindKata · Покупки · $tag" \
-            --notes "Сравнение выгодности покупки в программе дня и свободном каталоге. Добавьте упражнение через редактор программы. Отдельная тестовая установка. Не удаляйте предыдущие версии с историей."
+            --notes "Расчёт стоимости килограмма в стандартной программе. Оба упражнения доступны в категории «Покупки». Отдельная тестовая установка. Не удаляйте предыдущие версии с историей."

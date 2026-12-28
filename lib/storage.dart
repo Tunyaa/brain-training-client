@@ -17,19 +17,11 @@ abstract interface class Storage {
   });
 }
 
-class LocalData implements Storage {
-  LocalData(this.db);
-  final Database db;
-  bool temporaryDrafts = false;
+class LocalData extends TrainingData {
+  LocalData(Database db) : super(db, 1, 100);
+  late final kg = TrainingData(db, 2, 10);
   late final buy = BuyData(db);
   late final search = SearchData(db);
-  Level level = Level.one;
-  AnswerMode mode = AnswerMode.keyboard;
-  DisplayMode display = DisplayMode.single;
-  int count = 100;
-  Attempt? draft;
-  final List<Json> history = [];
-
   static Future<LocalData> open({String path = 'training.db'}) async {
     const searchSchema =
         'CREATE TABLE digit_search (id TEXT PRIMARY KEY, data TEXT NOT NULL)';
@@ -66,25 +58,37 @@ class LocalData implements Storage {
     final data = LocalData(db);
     await data.search.load();
     await data.buy.load();
-    final state = await db.query('state');
-    if (state.isNotEmpty) {
-      data.count = state.single["count"] as int;
-      data.level = Level.values[state.single['level'] as int];
-      data.mode = AnswerMode.values.byName(state.single['mode'] as String);
-      data.display = DisplayMode.values.byName(
-        state.single['display'] as String,
-      );
-      final raw = state.single['draft'] as String?;
-      if (raw != null) data.draft = Attempt.restore(jsonDecode(raw));
+    for (final row in await db.query('state')) {
+      if (row['id'] != 1 && row['id'] != 2) continue;
+      final target = row['id'] == 2 ? data.kg : data;
+      target.count = row["count"] as int;
+      target.level = Level.values[row['level'] as int];
+      target.mode = AnswerMode.values.byName(row['mode'] as String);
+      target.display = DisplayMode.values.byName(row['display'] as String);
+      final raw = row['draft'] as String?;
+      if (raw != null) target.draft = Attempt.restore(jsonDecode(raw));
     }
     for (final row in await db.query('history', orderBy: 'id DESC')) {
       final Json result = jsonDecode(row['result'] as String);
       // Earlier builds included a penalty in total. Keep the original raw time.
       result['total'] = result['elapsed'] ?? result['total'];
-      data.history.add(result);
+      (result['kg'] == true ? data.kg : data).history.add(result);
     }
     return data;
   }
+}
+
+class TrainingData implements Storage {
+  TrainingData(this.db, this.stateId, this.count);
+  final Database db;
+  final int stateId;
+  bool temporaryDrafts = false;
+  Level level = Level.one;
+  AnswerMode mode = AnswerMode.keyboard;
+  DisplayMode display = DisplayMode.single;
+  int count;
+  Attempt? draft;
+  final List<Json> history = [];
 
   // Snapshot before scheduling I/O. One transaction replaces the draft with
   // the result, so a restart never restores a finished attempt.
@@ -107,7 +111,7 @@ class LocalData implements Storage {
         : jsonEncode(attempt.toJson());
     return db.transaction((tx) async {
       await tx.insert('state', {
-        'id': 1,
+        'id': stateId,
         'level': level.index,
         'mode': mode.name,
         'display': display.name,
@@ -116,7 +120,7 @@ class LocalData implements Storage {
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       if (result != null) {
         await tx.insert('history', {
-          'id': result['start'],
+          'id': stateId == 1 ? result['start'] : 'kg-${result["start"]}',
           'result': jsonEncode(result),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }

@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'generator.dart';
+import '../price_per_kg.dart';
+import '../shopping.dart';
 
 part 'notebook.dart';
 
@@ -70,20 +72,53 @@ class Attempt {
     this.practice,
     this.tasks, {
     this.mode = AnswerMode.keyboard,
+    this.prices,
   }) : _pass = List.generate(tasks.length, (i) => i, growable: false),
        queue = List.generate(tasks.length, (i) => i);
 
+  factory Attempt.kilograms(
+    Level level,
+    DateTime start,
+    bool practice,
+    int count,
+    AnswerMode mode, {
+    Random? random,
+  }) {
+    final rng = random ?? Random();
+    final prices = List.generate(
+      practice ? count : 10,
+      (_) => UnitPrice(randomOffer(level.index + 1, rng), level.index + 1),
+    );
+    return Attempt(
+      level,
+      start,
+      practice,
+      List.generate(
+        prices.length,
+        (i) => (
+          number: i + 1,
+          expression: (text: prices[i].prompt, answer: prices[i].rounded(1)),
+        ),
+      ),
+      mode: mode,
+      prices: prices,
+    );
+  }
+  final List<UnitPrice>? prices;
+  UnitPrice? price(Task t) => prices?[t.number - 1];
+  bool accepts(Task t, int? value) =>
+      price(t)?.accepts(value) ?? (value == t.expression.answer);
+  String solution(Task t) =>
+      price(t)?.solution ?? t.expression.answer.toString();
   final Level level;
   final AnswerMode mode;
   Notebook? book;
   List<int>? _options;
   List<int> get options {
     if (mode != AnswerMode.choice || done) return const [];
-    return _options ??= alternatives(
-      level,
-      current.expression.answer,
-      Random(),
-    );
+    return _options ??=
+        price(current)?.choices(Random()) ??
+        alternatives(level, current.expression.answer, Random());
   }
 
   final DateTime started;
@@ -104,8 +139,7 @@ class Attempt {
   bool get waiting => automatic && readings.length < passPosition;
   List<int> get reviewRows => [
     for (var i = 0; i < passLength; i++)
-      if (!automatic ||
-          int.tryParse(readings[i] ?? '') != passTask(i).expression.answer)
+      if (!automatic || !accepts(passTask(i), int.tryParse(readings[i] ?? '')))
         i,
   ];
 
@@ -120,7 +154,7 @@ class Attempt {
     readings[i] = value;
     inFlight.remove(i);
     final task = passTask(i);
-    if (int.tryParse(value) != task.expression.answer) marks.add(task.number);
+    if (!accepts(task, int.tryParse(value))) marks.add(task.number);
     return true;
   }
 
@@ -213,7 +247,7 @@ class Attempt {
     if (handwritten || onPaper) return null;
     final value = int.tryParse(input);
     if (value == null || done) return null;
-    final correct = value == current.expression.answer;
+    final correct = accepts(current, value);
     final index = queue.removeAt(0);
     if (!correct) {
       if (!correcting) firstErrors++;
@@ -257,6 +291,7 @@ class Attempt {
     if (mode == AnswerMode.choice) 'options': options,
     'start': started.toIso8601String(),
     'practice': practice,
+    if (prices != null) 'offers': [for (final p in prices!) p.offer.toJson()],
     'tasks': [
       for (final t in tasks) [t.expression.text, t.expression.answer],
     ],
@@ -279,6 +314,12 @@ class Attempt {
           expression: (text: rows[i][0] as String, answer: rows[i][1] as int),
         ),
       ),
+      prices: data['offers'] == null
+          ? null
+          : [
+              for (final row in data['offers'])
+                UnitPrice(Offer(row[0], row[1]), (data['level'] as int) + 1),
+            ],
       mode: AnswerMode.values.byName(data['mode'] ?? 'keyboard'),
     );
     if (a.onPaper) {
@@ -326,6 +367,7 @@ class Attempt {
     if (!done) throw StateError('Сотня ещё не закончена');
     return {
       'start': started.toIso8601String(),
+      if (prices != null) 'kg': true,
       'end': end.toIso8601String(),
       'practice': practice,
       'level': level.index,

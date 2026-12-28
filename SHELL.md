@@ -2,9 +2,9 @@
 
 ## Программа дня
 
-На старте доступна пара «100 примеров» и «Поиск цифр». Состав можно менять до начала, затем изменения действуют со следующего дня. После запуска порядок фиксируется в таблице shell в training.db. Результаты читаются из истории упражнений по дню программы. Повторный просмотр не создаёт записей. Свободный режим использует practice.db. Его незавершённые попытки существуют только в памяти.
+Стандартная программа включает «100 примеров», «Поиск цифр» и «Расчёт стоимости килограмма». Состав можно менять до начала, затем изменения действуют со следующего дня. После запуска порядок фиксируется в таблице shell в training.db. Результаты читаются из истории упражнений по дню программы. Повторный просмотр не создаёт записей. Свободный режим использует practice.db. Его незавершённые попытки существуют только в памяти.
 
-Данные сохраняются при открытии существующей базы в том же Android-пакете. Тестовый пакет dev.tunyaa.buyprogram.brain_training изолирован от предыдущих APK с временной подписью.
+Данные сохраняются при открытии существующей базы в том же Android-пакете. Тестовый пакет dev.tunyaa.kgprogram.brain_training изолирован от предыдущих APK с временной подписью.
 
 ## Подключение упражнений
 
@@ -16,7 +16,7 @@
 
 ## Daily program
 
-The initial pair is arithmetic and digit search. Edits apply immediately until the first start, then on the next day. The shell table in training.db stores the assigned order. The summary reads exercise history by program date without writing new results. Free practice uses practice.db and keeps drafts in memory only. Existing databases remain readable within the same Android package. The separately signed preview cannot access another package’s data.
+The default sequence is arithmetic, digit search and price per kilogram. Edits apply immediately until the first start, then on the next day. The shell table in training.db stores the assigned order. The summary reads exercise history by program date without writing new results. Free practice uses practice.db and keeps drafts in memory only. Existing databases remain readable within the same Android package. The separately signed preview cannot access another package’s data.
 
 ## Adding an exercise
 

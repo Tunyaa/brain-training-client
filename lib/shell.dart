@@ -15,6 +15,7 @@ bool practice(Json r) => r['practice'] ?? r['free'] ?? false;
 String resultDay(Json r) => r['program'] ?? r['start'].substring(0, 10);
 
 void clearExpired(LocalData data, DateTime now) {
+  if (data.kg.draft?.resumable(now) == false) data.kg.draft = null;
   if (data.draft?.resumable(now) == false) data.draft = null;
   if (data.search.draft != null && day(data.search.draft!.start) != day(now))
     data.search.draft = null;
@@ -30,6 +31,8 @@ class Shell extends StatelessWidget {
   }) async {
     final free = await LocalData.open(path: path);
     free.temporaryDrafts = true;
+    free.kg.temporaryDrafts = true;
+    free.kg.draft = null;
     free.search.temporaryDrafts = true;
     free.draft = null;
     free.search.draft = null;
@@ -49,6 +52,8 @@ class Shell extends StatelessWidget {
         day(data.search.draft!.start) == day(now) &&
         !legacy.contains(digits))
       legacy.add(digits);
+    if (data.kg.draft?.resumable(now) == true && !legacy.contains(price))
+      legacy.add(price);
     final buy = data.buy.dailyDraft;
     if (buy != null &&
         day(buy.start) == day(now) &&
@@ -589,7 +594,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         line('Ошибки', '${r["errors"]}'),
         if (r['count'] != null)
           line(
-            r['exercise'] == 'best-buy' ? 'Сравнений' : 'Примеров',
+            id == price
+                ? 'Заданий'
+                : r['exercise'] == 'best-buy'
+                ? 'Сравнений'
+                : 'Примеров',
             '${r["count"]}',
           ),
         if (r['accuracy'] != null)
@@ -618,6 +627,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       final name =
           '${r["count"] == null
               ? e.title
+              : id == price
+              ? "${e.title} · ${r["count"]} заданий"
               : id == 'best-buy'
               ? "${e.title} · ${r["count"]} сравнений"
               : "${r["count"]} примеров"} · ур. ${r["level"] + e.levelOffset}';

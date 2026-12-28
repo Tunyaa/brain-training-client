@@ -49,11 +49,13 @@ class Training extends StatefulWidget {
     this.count = 100,
     this.stopwatch,
     this.session,
+    this.kilograms = false,
     this.mode = AnswerMode.keyboard,
     this.display = DisplayMode.single,
   });
   final int count;
   final Session? session;
+  final bool kilograms;
   final Stopwatch? stopwatch;
   final AnswerMode mode;
   final DisplayMode display;
@@ -191,13 +193,15 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       setState(expire);
       return;
     }
-    attempt ??= Attempt(
-      level,
-      DateTime.now(),
-      session?.free ?? completedToday,
-      generate(level, count: count),
-      mode: mode,
-    );
+    attempt ??= widget.kilograms
+        ? Attempt.kilograms(level, DateTime.now(), session!.free, count, mode)
+        : Attempt(
+            level,
+            DateTime.now(),
+            session?.free ?? completedToday,
+            generate(level, count: count),
+            mode: mode,
+          );
     if (attempt!.onPaper) {
       metrics = PaperMetrics.measure(inner, attempt!);
       attempt!.book ??= metrics!.prepare(

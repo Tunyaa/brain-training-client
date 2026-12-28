@@ -60,9 +60,7 @@ class _WritingPadState extends State<WritingPad> {
                     onPointerUp: end,
                     onPointerCancel: end,
                     child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: StrokePainter(strokes),
-                      ),
+                      child: CustomPaint(painter: StrokePainter(strokes)),
                     ),
                   ),
                 ),
@@ -222,7 +220,10 @@ class Review extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(a.automatic ? 'Разбор ответов' : 'Самопроверка', style: type(22)),
+                  child: Text(
+                    a.automatic ? 'Разбор ответов' : 'Самопроверка',
+                    style: type(22),
+                  ),
                 ),
               ),
               Column(
@@ -321,8 +322,10 @@ class Review extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            '${expression.text} = ${expression.answer}'
-                                .replaceAll('-', '−'),
+                            a.prices != null
+                                ? '${expression.text}\n${a.solution(task)}'
+                                : '${expression.text} = ${a.solution(task)}'
+                                      .replaceAll('-', '−'),
                             style: type(18),
                           ),
                         ),
@@ -399,7 +402,9 @@ class _ModelSetupState extends State<ModelSetup> {
     title: const Text('Проверка почерка'),
     content: Text(
       loading
-          ? downloading ? 'Загружаем модель…' : 'Проверяем модель…'
+          ? downloading
+                ? 'Загружаем модель…'
+                : 'Проверяем модель…'
           : failed
           ? 'Не удалось загрузить модель. Проверьте сеть или выберите «Рукописный ввод» для самопроверки.'
           : 'Один раз загрузите модель через интернет. Затем можно тренироваться без сети.',

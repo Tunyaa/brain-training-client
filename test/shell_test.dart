@@ -55,6 +55,98 @@ Future<void> solveSearch(WidgetTester t, LocalData d) async {
 }
 
 void main() {
+  test(
+    'Price drafts, history and settings stay separate after restart',
+    () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      final dir = await Directory.systemTemp.createTemp('mindkata_price');
+      final path = '${dir.path}/daily.db';
+      var d = await LocalData.open(path: path);
+      addTearDown(() async {
+        await d.db.close();
+        await dir.delete(recursive: true);
+      });
+      final now = DateTime.now();
+      final p = Program(d.db, catalog);
+      await p.load(now);
+      expect(p.rules, [arithmetic, digits, price]);
+      await d.save(
+        Level.four,
+        Attempt(Level.one, now, false, generate(Level.one)),
+      );
+      final attempt = Attempt.kilograms(
+        Level.two,
+        now,
+        false,
+        20,
+        AnswerMode.choice,
+      );
+      attempt.input = '0';
+      attempt.confirm();
+      final options = attempt.options;
+      await d.kg.save(Level.two, attempt, mode: AnswerMode.choice, count: 10);
+      await d.db.close();
+      d = await LocalData.open(path: path);
+      final a = d.kg.draft!;
+      expect(a.options, options);
+      expect(a.errors, 1);
+      expect(a.tasks.length, 10);
+      while (!a.done) {
+        a.input = a.current.expression.answer.toString();
+        a.confirm();
+      }
+      await d.kg.save(
+        Level.two,
+        null,
+        result: a.summary(now, null),
+        count: 10,
+        mode: a.mode,
+      );
+      await d.db.close();
+      d = await LocalData.open(path: path);
+      expect(d.kg.history.single['errors'], 1);
+      expect(d.kg.draft, isNull);
+      expect(d.kg.mode, AnswerMode.choice);
+      expect(d.level, Level.four);
+      expect(d.history, isEmpty);
+      expect(d.draft!.tasks, hasLength(100));
+    },
+  );
+  for (final free in [true, false]) {
+    testWidgets('Price completion in the shell, free=$free', (t) async {
+      final s = fixture([price, digits]);
+      final d = (free ? s.free : s.daily).kg;
+      d.count = 5;
+      d.mode = AnswerMode.choice;
+      await t.pumpWidget(s);
+      await tap(t, free ? freeTitle : dailyTitle);
+      if (free) await tap(t, 'Покупки');
+      await tap(t, free ? 'Расчёт стоимости килограмма' : 'Начать');
+      await t.pump(const Duration(milliseconds: 1500));
+      final n = free ? 5 : 10;
+      expect(d.draft!.tasks, hasLength(n));
+      for (var i = 0; i < n; i++) {
+        await t.tap(
+          find.text(d.draft!.current.expression.answer.toString()).first,
+        );
+        await t.pump();
+      }
+      await t.pumpAndSettle();
+      expect(d.history.single['count'], n);
+      expect(d.history.single['practice'], free);
+      expect(d.draft, isNull);
+      if (free) {
+        expect(s.daily.kg.history, isEmpty);
+        expect(find.text('К списку упражнений'), findsOneWidget);
+      } else {
+        await t.pump(const Duration(milliseconds: 1500));
+        expect(find.byKey(const ValueKey('cell-0')), findsOneWidget);
+      }
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
   test('Restricted random slots reserve candidates before global slots', () {
     final c = Catalog({'a': 'one', 'b': 'one', 'c': 'two'});
     expect(c.resolve(['?', '?one', 'a'], Random(42)), ['c', 'b', 'a']);
@@ -83,6 +175,12 @@ void main() {
         a.confirm();
       }
       await d.save(Level.two, a);
+      // Simulate an assignment issued before the price exercise was registered.
+      final previous = Program(
+        d.db,
+        Catalog({arithmetic: 'Арифметика', digits: 'Внимание'}),
+      );
+      await previous.load(DateTime.now(), legacy: [arithmetic]);
       final s = await Shell.open(d, path: other);
       await s.free.save(
         Level.five,

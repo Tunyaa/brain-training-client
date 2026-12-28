@@ -1,6 +1,6 @@
 # MindKata
 
-Android · 0.1.0-alpha.26 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+Android · 0.1.0-alpha.27 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
 
 «Ежедневная тренировка» открывает программу дня. Нажмите на задание для настройки или на «Настроить» для изменения списка. «Начать» запускает всю программу. В свободном каталоге название запускает упражнение, шестерёнка открывает параметры. История и рекорды доступны в «Статистике» отдельно по режимам.
 
@@ -10,11 +10,11 @@ Open the daily program to edit settings per row or change the list with «Нас
 
 ## Сравнение выгодности покупки / Best buy
 
-«Свободная тренировка» → «Покупки» → «Сравнение выгодности покупки». Нажмите на шестерёнку, чтобы выбрать уровень и 5, 10 или 20 сравнений. Для ежедневной тренировки откройте «Настроить» → «Добавить упражнение» → «Покупки». Ежедневный объём всегда 10 сравнений. Доступен случайный выбор. Состав стандартной программы оболочки не изменён.
+«Свободная тренировка» → «Покупки» → «Сравнение выгодности покупки». Нажмите на шестерёнку, чтобы выбрать уровень и 5, 10 или 20 сравнений. Для ежедневной тренировки откройте «Настроить» → «Добавить упражнение» → «Покупки». Ежедневный объём всегда 10 сравнений. Доступен случайный выбор.
 
-Выберите упаковку с самой низкой ценой за килограмм. Ошибка не добавляет заданий или штрафных секунд. После последнего выбора результат сохраняется один раз, затем запускается следующее упражнение или открываются итоги. Подсветка и паузы не входят во время. В этой отдельной сборке доступны арифметика, поиск цифр и сравнение покупок. Расчёт килограмма пока распространяется отдельно.
+Выберите упаковку с самой низкой ценой за килограмм. Ошибка не добавляет заданий или штрафных секунд. После последнего выбора результат сохраняется один раз, затем запускается следующее упражнение или открываются итоги. Подсветка и паузы не входят во время.
 
-Open free practice → Shopping → Best buy. Use the gear to select a level and 5, 10 or 20 rounds. Add Shopping from the daily program editor for a fixed ten rounds, or use a random slot. Existing default assignments are unchanged. Pick the lowest exact price per kilogram. Errors add neither rounds nor time. The saved result advances the program once. Pauses and feedback are untimed. This standalone preview includes arithmetic, digit search and best buy. Price per kilogram is still a separate preview.
+Open free practice → Shopping → Best buy. Use the gear to select a level and 5, 10 or 20 rounds. Add Shopping from the daily program editor for a fixed ten rounds, or use a random slot. Existing default assignments are unchanged. Pick the lowest exact price per kilogram. Errors add neither rounds nor time. The saved result advances the program once. Pauses and feedback are untimed.
 
 ## Поиск цифр / Digit search
 
@@ -122,3 +122,9 @@ GitHub Actions собирает APK после проверок. В успешн
 3. После 60 ответов сверните приложение. При возврате в тот же день продолжите с № 61.
 4. Повторите ошибку при исправлении. За две ошибки в одном номере ожидаются точность 99%, если остальные ответы верны. Время исправлений входит в итог.
 5. Перезапустите приложение и откройте историю. Проверьте сохранённый результат и выбор сложности.
+
+## Расчёт стоимости килограмма / Price per kilogram
+
+В новой стандартной программе после «100 примеров» и поиска цифр идут 10 заданий на цену килограмма. Выданная программа и пользовательский список сохраняются. В свободной тренировке выберите «Покупки» → «Расчёт стоимости килограмма». Шестерёнка открывает выбор объёма (5, 10, 20), уровня, способа ввода и отображения. Вводите целые рубли за килограмм. На трёх уровнях допуск равен ±5%, ±3% и ±1% от точной цены. При самопроверке отмечайте ответы вне показанного диапазона.
+
+New default programs include ten price questions after arithmetic and digit search. Existing assignments and custom lists are preserved. In free practice, choose Shopping → Price per kilogram. Use the gear to select 5, 10 or 20 questions, difficulty, input and layout. Enter whole rubles per kilogram. The three levels accept ±5%, ±3% and ±1% of the exact unit price. During self-review mark answers outside the displayed inclusive range.
