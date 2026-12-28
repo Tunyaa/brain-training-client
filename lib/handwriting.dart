@@ -1,8 +1,11 @@
 part of 'views.dart';
 
 class WritingPad extends StatefulWidget {
-  const WritingPad(this.a, this.input, {super.key});
-  final Attempt a;
+  const WritingPad(Attempt this.a, this.input, {super.key}) : drawing = null;
+  const WritingPad.fraction(Drawing this.drawing, this.input, {super.key})
+    : a = null;
+  final Attempt? a;
+  final Drawing? drawing;
   final ValueChanged<String> input;
   @override
   State<WritingPad> createState() => _WritingPadState();
@@ -10,7 +13,7 @@ class WritingPad extends StatefulWidget {
 
 class _WritingPadState extends State<WritingPad> {
   int? pointer;
-  Drawing get strokes => widget.a.draft;
+  Drawing get strokes => widget.drawing ?? widget.a!.draft;
 
   void point(PointerEvent e, Size size) {
     if (e.pointer != pointer) return;

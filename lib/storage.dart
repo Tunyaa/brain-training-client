@@ -1,3 +1,5 @@
+import 'fractions/state.dart';
+import 'fractions/math.dart';
 import 'best_buy.dart';
 import 'dart:convert';
 import 'digits.dart';
@@ -19,6 +21,7 @@ abstract interface class Storage {
 
 class LocalData extends TrainingData {
   LocalData(Database db) : super(db, 1, 100);
+  late final fractions = {for (final k in Kind.values) k: FractionData(db, k)};
   late final kg = TrainingData(db, 2, 10);
   late final buy = BuyData(db);
   late final search = SearchData(db);
@@ -56,6 +59,12 @@ class LocalData extends TrainingData {
       },
     );
     final data = LocalData(db);
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS fraction_data (exercise TEXT, slot TEXT, data TEXT NOT NULL, PRIMARY KEY(exercise,slot))',
+    );
+    for (final d in data.fractions.values) {
+      await d.load();
+    }
     await data.search.load();
     await data.buy.load();
     for (final row in await db.query('state')) {

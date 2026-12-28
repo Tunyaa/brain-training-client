@@ -1,3 +1,5 @@
+import 'fractions/math.dart';
+import 'fractions/page.dart';
 import 'buy_page.dart';
 import 'buy_settings.dart';
 import 'package:flutter/material.dart';
@@ -128,6 +130,20 @@ final exercises = <String, Exercise>{
       ),
     ),
   ),
+  for (final k in Kind.values)
+    k.id: Exercise(
+      k.title,
+      'Дроби',
+      Icons.horizontal_rule_rounded,
+      (data, free) {
+        final d = data.fractions[k]!;
+        final a = free ? null : d.draft;
+        return 'Уровень ${a?.level ?? d.level} · ${free ? d.count : 15} заданий${a == null ? "" : " · ${a.round == 0 ? a.pos : 15 - a.ids.length}/15"}';
+      },
+      (d) => d.fractions[k]!.history,
+      (d, s) => FractionPage(d.fractions[k]!, s),
+      (d, free) => FractionSettings(d.fractions[k]!, free),
+    ),
 };
 final catalog = Catalog(exercises.map((id, e) => MapEntry(id, e.group)));
 String label(String rule) =>

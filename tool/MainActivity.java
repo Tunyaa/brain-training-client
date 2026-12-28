@@ -7,10 +7,29 @@ import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.*;
+import com.google.android.gms.tasks.Tasks;
 
 public final class MainActivity extends FlutterActivity {
     private DigitalInkRecognizer reader;
     private MethodChannel channel;
+    private final ExecutorService fractions = Executors.newSingleThreadExecutor();
+
+    private String digits(List<Reader.Stroke> strokes) throws Exception {
+        Ink.Builder ink = Ink.builder();
+        for (Reader.Stroke line : strokes) {
+            Ink.Stroke.Builder part = Ink.Stroke.builder();
+            for (float[] p : line.points) part.addPoint(Ink.Point.create(p[0],p[1]));
+            ink.addStroke(part.build());
+        }
+        var result = Tasks.await(reader.recognize(ink.build()), 15, TimeUnit.SECONDS);
+        for (var candidate : result.getCandidates()) {
+            String s = candidate.getText().replaceAll("[\\s\\p{Z}]", "");
+            if (s.matches("[0-9]+")) return s;
+        }
+        throw new IllegalArgumentException("No numeric candidate");
+    }
 
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
@@ -28,6 +47,24 @@ public final class MainActivity extends FlutterActivity {
                     case "download":
                         manager.download(model, new DownloadConditions.Builder().build())
                             .addOnCompleteListener(t -> reply.success(t.isSuccessful()));
+                        break;
+                    case "fraction":
+                        if (reader == null) reader = DigitalInkRecognition.getClient(
+                            DigitalInkRecognizerOptions.builder(model).build());
+                        List<Reader.Stroke> lines = new ArrayList<>();
+                        for (Object row : (List<?>) call.arguments) {
+                            List<?> points = (List<?>) row;
+                            Reader.Stroke line = new Reader.Stroke();
+                            for (int i=0; i+1<points.size(); i+=2) {
+                                line.add(((Number)points.get(i)).floatValue()*2.7f,
+                                    ((Number)points.get(i+1)).floatValue());
+                            }
+                            if (!line.points.isEmpty()) lines.add(line);
+                        }
+                        fractions.execute(() -> {
+                            String value = Reader.read(lines, this::digits);
+                            runOnUiThread(() -> { if (channel != null) reply.success(value); });
+                        });
                         break;
                     case "read":
                         if (reader == null) reader = DigitalInkRecognition.getClient(
@@ -70,6 +107,7 @@ public final class MainActivity extends FlutterActivity {
 
     @Override public void cleanUpFlutterEngine(FlutterEngine engine) {
         if (channel != null) channel.setMethodCallHandler(null);
+        fractions.shutdownNow();
         if (reader != null) reader.close();
         reader = null;
         super.cleanUpFlutterEngine(engine);

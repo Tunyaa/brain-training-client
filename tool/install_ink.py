@@ -12,6 +12,7 @@ if not kt.exists() and not java.exists():
 kt.unlink(missing_ok=True)
 java.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(Path(__file__).with_name('MainActivity.java'), java)
+shutil.copyfile(Path(__file__).with_name('Reader.java'), java.with_name('Reader.java'))
 manifest = src / 'AndroidManifest.xml'
 s = manifest.read_text().replace('android:label="brain_training"', 'android:label="MindKata · 8"')
 if 'android.permission.INTERNET' not in s:
