@@ -1,12 +1,20 @@
 # MindKata
 
-Android · 0.1.0-alpha.20 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+Android · 0.1.0-alpha.26 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
 
 «Ежедневная тренировка» открывает программу дня. Нажмите на задание для настройки или на «Настроить» для изменения списка. «Начать» запускает всю программу. В свободном каталоге название запускает упражнение, шестерёнка открывает параметры. История и рекорды доступны в «Статистике» отдельно по режимам.
 
 Open the daily program to edit settings per row or change the list with «Настроить». Start the entire sequence with «Начать». In free practice, tap an exercise to start or its gear to configure it. Statistics separates daily and free results and records.
 
 **Тестовая установка.** Из-за временной подписи сборка устанавливается отдельно. Оставьте предыдущую версию на телефоне для доступа к её данным. История между пакетами автоматически не переносится.
+
+## Сравнение выгодности покупки / Best buy
+
+«Свободная тренировка» → «Покупки» → «Сравнение выгодности покупки». Нажмите на шестерёнку, чтобы выбрать уровень и 5, 10 или 20 сравнений. Для ежедневной тренировки откройте «Настроить» → «Добавить упражнение» → «Покупки». Ежедневный объём всегда 10 сравнений. Доступен случайный выбор. Состав стандартной программы оболочки не изменён.
+
+Выберите упаковку с самой низкой ценой за килограмм. Ошибка не добавляет заданий или штрафных секунд. После последнего выбора результат сохраняется один раз, затем запускается следующее упражнение или открываются итоги. Подсветка и паузы не входят во время. В этой отдельной сборке доступны арифметика, поиск цифр и сравнение покупок. Расчёт килограмма пока распространяется отдельно.
+
+Open free practice → Shopping → Best buy. Use the gear to select a level and 5, 10 or 20 rounds. Add Shopping from the daily program editor for a fixed ten rounds, or use a random slot. Existing default assignments are unchanged. Pick the lowest exact price per kilogram. Errors add neither rounds nor time. The saved result advances the program once. Pauses and feedback are untimed. This standalone preview includes arithmetic, digit search and best buy. Price per kilogram is still a separate preview.
 
 ## Поиск цифр / Digit search
 
@@ -103,9 +111,9 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните `python3 tool/install_ink.py` и `flutter build apk --release`.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.20 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.26 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.20 отдельный идентификатор dev.tunyaa.shell.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.26 отдельный идентификатор dev.tunyaa.shell.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 

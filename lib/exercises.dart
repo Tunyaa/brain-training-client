@@ -1,3 +1,5 @@
+import 'buy_page.dart';
+import 'buy_settings.dart';
 import 'package:flutter/material.dart';
 import 'hundred/attempt.dart';
 import 'main.dart' show Training;
@@ -53,6 +55,19 @@ final exercises = <String, Exercise>{
     ),
     (d, free) => ArithmeticSettings(d, free),
     levelOffset: 1,
+  ),
+  'best-buy': Exercise(
+    'Сравнение выгодности покупки',
+    'Покупки',
+    Icons.shopping_bag_outlined,
+    (d, free) {
+      final a = free ? null : d.buy.dailyDraft;
+      final level = free ? d.buy.freeLevel : a?.level ?? d.buy.dailyLevel;
+      return 'Уровень $level · ${free ? d.buy.length : 10} сравнений${a == null ? "" : " · ${a.done}/10"}';
+    },
+    (d) => d.buy.history,
+    (d, s) => BuyPage(d.buy, session: s),
+    (d, free) => BuySettings(d.buy, free),
   ),
   digits: Exercise(
     'Поиск цифр',

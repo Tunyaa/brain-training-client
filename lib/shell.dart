@@ -49,6 +49,11 @@ class Shell extends StatelessWidget {
         day(data.search.draft!.start) == day(now) &&
         !legacy.contains(digits))
       legacy.add(digits);
+    final buy = data.buy.dailyDraft;
+    if (buy != null &&
+        day(buy.start) == day(now) &&
+        !legacy.contains('best-buy'))
+      legacy.add('best-buy');
     await p.load(now, legacy: legacy);
     return Shell(data, free, p);
   }
@@ -582,7 +587,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       children: [
         line('Уровень', '${r["level"] + e.levelOffset}'),
         line('Ошибки', '${r["errors"]}'),
-        if (r['count'] != null) line('Примеров', '${r["count"]}'),
+        if (r['count'] != null)
+          line(
+            r['exercise'] == 'best-buy' ? 'Сравнений' : 'Примеров',
+            '${r["count"]}',
+          ),
         if (r['accuracy'] != null)
           line('Точность первого прохода', '${r["accuracy"]}%'),
         if (r['previous'] != null) line('Прежний рекорд', clock(r['previous'])),
@@ -607,7 +616,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       if (r['errors'] != 0) continue;
       final e = exercises[id]!;
       final name =
-          '${r["count"] == null ? e.title : "${r["count"]} примеров"} · ур. ${r["level"] + e.levelOffset}';
+          '${r["count"] == null
+              ? e.title
+              : id == 'best-buy'
+              ? "${e.title} · ${r["count"]} сравнений"
+              : "${r["count"]} примеров"} · ур. ${r["level"] + e.levelOffset}';
       if (!best.containsKey(name) || best[name]! > r['elapsed'])
         best[name] = r['elapsed'];
     }
