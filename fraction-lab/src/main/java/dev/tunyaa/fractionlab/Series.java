@@ -1,0 +1,106 @@
+package dev.tunyaa.fractionlab;
+
+import java.math.BigInteger;
+import java.util.*;
+import static dev.tunyaa.fractionlab.Reader.Stroke;
+
+final class Series {
+    static final String[] samples = {"5","12","1/2","3/7","12/25","7/4","17/7",
+            "1 3/4","2 3/7","12 5/16","5/","5/0","1 3/0"};
+    static final String[] groups = {"целые","правильные","неправильные","смешанные","контроль","исправления"};
+    static final int count = samples.length*2;
+    static final class Entry {
+        final int id, group, source;
+        final String expected;
+        final List<Stroke> ink;
+        String result;
+        long ms;
+        boolean flagged;
+        Entry(int id, int source, String expected, List<Stroke> ink) {
+            this.id=id;
+            this.source=source;
+            this.expected=expected;
+            this.ink=ink;
+            int n=id%samples.length;
+            group=source>=0 ? 5 : n<2 ? 0 : n<5 ? 1 : n<7 ? 2 : n<10 ? 3 : 4;
+        }
+    }
+
+    final List<Entry> rows = new ArrayList<>();
+    int pending, correcting=-1;
+    long elapsed, since=-1;
+    void start(long now) { if (since<0) since=now; }
+    long time(long now) { return elapsed+(since<0 ? 0 : now-since); }
+    void stop(long now) { elapsed=time(now); since=-1; }
+    String prompt() {
+        if (correcting<0) return samples[rows.size()%samples.length];
+        String s=rows.get(correcting).expected;
+        return s.equals("5/") || s.equals("5/0") ? "5/8" : s.equals("1 3/0") ? "1 3/4" : s;
+    }
+    int submit(List<Stroke> ink,long now) {
+        if (since<0 || ink.isEmpty()) return -1;
+        int id=rows.size();
+        rows.add(new Entry(id,correcting,prompt(),ink));
+        pending++;
+        if (rows.size()>=count) stop(now);
+        correcting=-1;
+        return id;
+    }
+    void finish(int id,String result,long ms) {
+        Entry e=rows.get(id);
+        if (e.result!=null) return;
+        e.result=result;
+        e.ms=ms;
+        pending--;
+    }
+    boolean ready() { return rows.size()>=count && pending==0 && correcting<0; }
+    void clear() {
+        for (Entry e:rows) e.ink.clear();
+        rows.clear();
+    }
+    static String issue(String s) {
+        if (s.equals("?")) return "Не распознано";
+        if (s.endsWith("/")) return "Нет знаменателя";
+        if (s.matches(".*/0+")) return "Нулевой знаменатель";
+        return "";
+    }
+    static BigInteger[] ratio(String s) {
+        String[] parts=s.split("[ /]");
+        int n=parts.length;
+        BigInteger d=n==1 ? BigInteger.ONE : new BigInteger(parts[n-1]);
+        BigInteger num=new BigInteger(parts[Math.max(0,n-2)]);
+        if (n==3) num=num.add(new BigInteger(parts[0]).multiply(d));
+        return new BigInteger[]{num,d};
+    }
+    static boolean equal(String a,String b) {
+        if (!issue(a).isEmpty() || !issue(b).isEmpty()) return false;
+        BigInteger[] x=ratio(a),y=ratio(b);
+        return x[0].multiply(y[1]).equals(y[0].multiply(x[1]));
+    }
+    String report() {
+        StringBuilder out=new StringBuilder("MindKata · Fraction Lab 0.1 · "+elapsed+" мс ввода\n");
+        for (int i=-1;i<groups.length;i++) {
+            int n=0,exact=0,value=0,unknown=0,flags=0;
+            long total=0;
+            for (Entry e:rows) {
+                if (i<0 ? e.group>=4 : e.group!=i) continue;
+                n++;
+                if (e.expected.equals(e.result)) exact++;
+                if (equal(e.expected,e.result)) value++;
+                if (e.result.equals("?")) unknown++;
+                if (e.flagged) flags++;
+                total+=e.ms;
+            }
+            if (n>0) out.append(i<0?"Основные":groups[i]).append(" · "+n+" · форма "+exact+"/"+n+
+                " ("+Math.round(100.0*exact/n)+"%)"+(i==4?"":" · значение "+value+"/"+n)+
+                " · отказ "+unknown+" · отмечено "+flags+" · среднее "+total/n+" мс\n");
+        }
+        for (Entry e:rows) {
+            out.append("#"+(e.id+1)+(e.source>=0?" повтор #"+(e.source+1):e.id<samples.length?" обычно":" быстро")+
+                " "+e.expected+" → "+e.result+" "+issue(e.result)+
+                (!e.expected.equals(e.result) && equal(e.expected,e.result)?" равно, другая форма":"")+
+                " "+e.ms+" мс"+(e.flagged?" [ошибка чтения]":"")+"\n");
+        }
+        return out.toString();
+    }
+}
