@@ -2,18 +2,36 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'best_buy.dart';
 import 'shopping.dart';
+import 'session.dart';
 import 'hundred/attempt.dart' show Json, clock, day;
 import 'views.dart';
 
 class BuyPage extends StatefulWidget {
-  const BuyPage(this.data, {super.key});
+  const BuyPage(this.data, {this.session, super.key});
   final BuyData data;
+  final Session? session;
   @override
   State<BuyPage> createState() => _BuyPageState();
 }
 
 class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
   BuyData get data => widget.data;
+  Session? get session => widget.session;
+  bool delivered = false, foreground = true;
+  void deliver() {
+    final row = result;
+    if (session == null ||
+        row == null ||
+        active ||
+        saving ||
+        failed ||
+        delivered ||
+        !foreground)
+      return;
+    delivered = true;
+    session!.finish(row);
+  }
+
   final watch = Stopwatch();
   Timer? timer;
   int counter = 0, base = 0, revision = 0;
@@ -26,12 +44,16 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (session != null) data.free = session!.free;
     expire();
+    if (session != null) start();
   }
 
   void expire() {
     final a = data.dailyDraft;
-    if (a != null && !a.free && day(a.start) != day(DateTime.now())) {
+    if (a != null &&
+        !a.free &&
+        day(a.start) != (session?.date ?? day(DateTime.now()))) {
       data.dailyDraft = null;
       save();
     }
@@ -46,12 +68,17 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
     } catch (_) {
       error = true;
     }
-    if (mounted && id == revision)
+    if (mounted && id == revision) {
       setState(() {
         saving = false;
         failed = error;
+        if (!error && result != null && !data.history.contains(result)) {
+          data.history.insert(0, result!);
+        }
         if (error && active) stop();
       });
+      deliver();
+    }
   }
 
   void stop() {
@@ -72,7 +99,9 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    foreground = state == AppLifecycleState.resumed;
+    if (foreground) {
+      deliver();
       if (!active) setState(expire);
     } else if (active) {
       pause();
@@ -82,7 +111,7 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
   void start() {
     if (active || failed) return;
     expire();
-    if (!data.free && data.completed) {
+    if (session == null && !data.free && data.completed) {
       setState(() {});
       return;
     }
@@ -99,6 +128,7 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
       setState(() => counter--);
       if (counter == 0) {
         t.cancel();
+        session?.reveal();
         tick();
       }
     });
@@ -114,7 +144,11 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
 
   void pause() {
     setState(stop);
-    if (result == null) save();
+    if (result == null) {
+      save();
+    } else {
+      deliver();
+    }
   }
 
   void choose(int i) {
@@ -127,8 +161,13 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
       right = a.choose(i);
       a.elapsed = ms;
       if (a.done == a.rounds.length) {
-        result = {...a.summary, 'finished': DateTime.now().toIso8601String()};
-        data.history.insert(0, result!);
+        result = {
+          ...a.summary,
+          'exercise': 'best-buy',
+          if (session?.date != null) 'program': session!.date,
+          'finished': DateTime.now().toIso8601String(),
+        };
+
         data.draft = null;
       }
     });
@@ -142,7 +181,25 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
           tick();
         }
       });
+      deliver();
     });
+  }
+
+  Future<void> leaveSession({bool reset = false}) async {
+    final host = session!;
+    if (saving || failed || delivered || result != null) return;
+    if (reset || host.free) {
+      if (!await confirmExit(context, free: host.free) || !mounted) return;
+      data.draft = null;
+      await save();
+      if (!mounted || failed) return;
+    }
+    delivered = true;
+    if (reset) {
+      host.discard();
+    } else {
+      host.leave();
+    }
   }
 
   Future<void> discard() async {
@@ -177,6 +234,10 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
       return;
     }
     if (failed || saving) return;
+    if (session != null) {
+      leaveSession();
+      return;
+    }
     if (result != null) {
       setState(() => result = null);
       return;
@@ -406,6 +467,7 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop:
+        session == null &&
         !active &&
         !saving &&
         !failed &&
@@ -421,7 +483,16 @@ class _BuyPageState extends State<BuyPage> with WidgetsBindingObserver {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: !active
-                ? menu()
+                ? session == null || failed
+                      ? menu()
+                      : result != null || data.draft == null
+                      ? const SizedBox.shrink()
+                      : pausedSession(
+                          session!,
+                          start,
+                          leaveSession,
+                          () => leaveSession(reset: true),
+                        )
                 : counter > 0
                 ? Center(child: Text('$counter', style: type(112)))
                 : board(),

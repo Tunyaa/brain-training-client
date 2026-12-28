@@ -1,3 +1,5 @@
+import 'package:brain_training/buy_settings.dart';
+import 'package:brain_training/session.dart';
 import 'dart:math';
 import 'dart:convert';
 import 'package:brain_training/best_buy.dart';
@@ -19,6 +21,84 @@ class Memory extends BuyData {
 }
 
 void main() {
+  testWidgets('Shell settings keep daily and practice levels independent', (
+    t,
+  ) async {
+    final d = Memory();
+    await t.pumpWidget(MaterialApp(home: BuySettings(d, true)));
+    await t.tap(find.text('Уровень 3'));
+    await t.pump();
+    await t.tap(find.text('20'));
+    await t.pump();
+    await t.ensureVisible(find.text('Сохранить'));
+    await t.tap(find.text('Сохранить'));
+    await t.pumpAndSettle();
+    expect(d.freeLevel, 3);
+    expect(d.length, 20);
+    expect(d.dailyLevel, 1);
+    expect(d.begin().rounds.length, 10);
+  });
+
+  testWidgets(
+    'Program waits for foreground and delivers the final choice once',
+    (t) async {
+      final d = Memory();
+      final a = d.begin()..done = 9;
+      final results = <Map<String, dynamic>>[];
+      int revealed = 0;
+      final date = a.start.toIso8601String().substring(0, 10);
+      final session = Session(
+        date,
+        () => revealed++,
+        results.add,
+        () {},
+        () {},
+      );
+      await t.pumpWidget(MaterialApp(home: BuyPage(d, session: session)));
+      expect(find.text('3'), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 1499));
+      expect(revealed, 0);
+      await t.pump(const Duration(milliseconds: 1));
+      expect(revealed, 1);
+      await t.tap(find.byKey(const ValueKey('offer-0')));
+      await t.pump();
+      expect(results, isEmpty);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await t.pump(const Duration(seconds: 1));
+      expect(results, isEmpty);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      expect(results.single['program'], date);
+      expect(results.single['count'], 10);
+      expect(d.writes, 1);
+      expect(d.dailyDraft, isNull);
+    },
+  );
+  testWidgets('Session exit cancels or drops only practice', (t) async {
+    final d = Memory();
+    final daily = d.begin()..choose(0);
+    int left = 0;
+    final session = Session(null, () {}, (_) {}, () => left++, () {});
+    await t.pumpWidget(MaterialApp(home: BuyPage(d, session: session)));
+    await t.pump(const Duration(milliseconds: 1500));
+    await t.tap(find.byTooltip('Пауза'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Выйти'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Остаться'));
+    await t.pumpAndSettle();
+    expect(left, 0);
+    expect(d.practice, isNotNull);
+    await t.tap(find.text('Выйти'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Выйти').last);
+    await t.pumpAndSettle();
+    expect(left, 1);
+    expect(d.practice, isNull);
+    expect(d.dailyDraft, same(daily));
+    expect(d.history, isEmpty);
+  });
+
   test('Exact inclusive boundaries and ties', () {
     for (final p in [179, 180, 195, 196]) {
       expect(

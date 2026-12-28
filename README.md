@@ -118,3 +118,9 @@ GitHub Actions собирает APK после проверок. В успешн
 3. После 60 ответов сверните приложение. При возврате в тот же день продолжите с № 61.
 4. Повторите ошибку при исправлении. За две ошибки в одном номере ожидаются точность 99%, если остальные ответы верны. Время исправлений входит в итог.
 5. Перезапустите приложение и откройте историю. Проверьте сохранённый результат и выбор сложности.
+
+## Подключение к программе дня / Daily program integration
+
+Для оболочки 1.20 передайте в BuyPage объект Session и BuyData из базы соответствующего режима. BuySettings изменяет уровень и объём без запуска попытки. В ежедневной программе всегда десять сравнений. После сохранения результата и завершения подсветки экран один раз передаёт управление оболочке. Свободный черновик существует только в памяти.
+
+For the 1.20 shell, pass Session and the selected mode’s BuyData to BuyPage. BuySettings configures level and practice length without starting a run. Daily runs always have ten rounds. The page notifies the shell once after persistence and feedback both complete. Practice drafts are memory-only.
