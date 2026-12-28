@@ -1,6 +1,6 @@
 name: brain_training
 publish_to: none
-version: 0.1.0-alpha.27+28
+version: 0.1.0-alpha.28+29
 environment:
   sdk: '>=3.9.0 <4.0.0'
 dependencies:
@@ -15,4 +15,4 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/
+    - assets/4.png

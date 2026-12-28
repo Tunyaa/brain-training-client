@@ -55,6 +55,28 @@ Future<void> solveSearch(WidgetTester t, LocalData d) async {
 }
 
 void main() {
+  testWidgets('Home centers the name and keeps only the maple artwork', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(fixture([arithmetic, digits]));
+
+    final name = find.text('MindKata');
+    expect(t.getCenter(name).dx, 160);
+    final image = t.widget<Image>(find.byType(Image));
+    expect(image.image, const AssetImage('assets/4.png'));
+    expect(
+      t.getTopLeft(find.byType(Image)).dy,
+      greaterThan(t.getBottomLeft(name).dy),
+    );
+    await t.tap(find.byTooltip('Помощь'));
+    await t.pumpAndSettle();
+    expect(find.text('В разработке'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   test(
     'Price drafts, history and settings stay separate after restart',
     () async {

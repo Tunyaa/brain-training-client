@@ -337,13 +337,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             Stack(
               alignment: Alignment.center,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Artwork(true),
-                    const SizedBox(width: 6),
-                    Text('MindKata', style: type(27, Colors.black)),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 48),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('MindKata', style: type(27, Colors.black)),
+                  ),
                 ),
                 Align(
                   alignment: Alignment.centerRight,
@@ -361,7 +360,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 label: 'Бонсай',
                 child: GestureDetector(
                   onTap: () => later('Бонсай', Icons.park_outlined),
-                  child: const Center(child: Artwork(false)),
+                  child: const Center(child: _Maple()),
                 ),
               ),
             ),
@@ -675,34 +674,29 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 }
 
-class Artwork extends StatelessWidget {
-  const Artwork(this.logo, {super.key});
-  final bool logo;
+class _Maple extends StatelessWidget {
+  const _Maple();
+
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: logo ? 54 : 360,
+    width: 360,
     child: AspectRatio(
-      aspectRatio: logo ? 1 : 627 / 560,
+      aspectRatio: 627 / 560,
       child: ClipRect(
         child: FittedBox(
           fit: BoxFit.cover,
-          alignment: logo ? Alignment.bottomRight : Alignment.topRight,
+          alignment: Alignment.topRight,
+          // The summer maple is the top-right panel of the approved sheet.
           child: SizedBox(
-            width: logo ? 282 : 627,
-            height: logo ? 282 : 560,
+            width: 627,
+            height: 560,
             child: OverflowBox(
-              alignment: logo ? Alignment.bottomRight : Alignment.topRight,
+              alignment: Alignment.topRight,
               minWidth: 1254,
               maxWidth: 1254,
               minHeight: 1254,
               maxHeight: 1254,
-              child: Transform.translate(
-                offset: logo ? const Offset(36, 29) : Offset.zero,
-                child: Image.asset(
-                  logo ? 'assets/6.png' : 'assets/4.png',
-                  excludeFromSemantics: true,
-                ),
-              ),
+              child: Image.asset('assets/4.png', excludeFromSemantics: true),
             ),
           ),
         ),

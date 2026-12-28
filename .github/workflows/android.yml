@@ -30,9 +30,10 @@ jobs:
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 27"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.kgprogram.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.kgprogram.brain_training"' android/app/build.gradle.kts
+          java -Djava.awt.headless=true tool/LauncherIcons.java android/app/src/main/res
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 28"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.home28.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.home28.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - name: Verify APK before upload
@@ -47,6 +48,9 @@ jobs:
           [[ -n "$package" && "$version" == *+* ]]
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='$package' versionCode='${version#*+}' versionName='${version%+*}'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'MindKata · 28'" "$RUNNER_TEMP/badging.txt"
+          "$tools/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+          grep -F 'drawable/mindkata_d4' "$RUNNER_TEMP/resources.txt"
           grep '^launchable-activity:' "$RUNNER_TEMP/badging.txt"
           sha256sum "$apk" | tee brain-training.apk.sha256
           echo "MindKata $version · $package · $(cat brain-training.apk.sha256)" >> "$GITHUB_STEP_SUMMARY"
@@ -85,5 +89,5 @@ jobs:
             fi
           fi
           gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "MindKata · Покупки · $tag" \
-            --notes "Расчёт стоимости килограмма в стандартной программе. Оба упражнения доступны в категории «Покупки». Отдельная тестовая установка. Не удаляйте предыдущие версии с историей."
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · Главное меню · $tag" \
+            --notes "На главном экране оставили название MindKata по центру. Знак D4 теперь на ярлыке Android. Сохранены четыре упражнения из alpha.27. Отдельная тестовая установка, оставьте прежние версии с историей на телефоне."

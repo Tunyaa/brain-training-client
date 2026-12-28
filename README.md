@@ -1,6 +1,10 @@
 # MindKata
 
-Android · 0.1.0-alpha.27 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+Android · 0.1.0-alpha.28 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+
+На главном экране название MindKata расположено по центру над клёном. Знак D4 с чёрным бонсаем и красным солнцем используется для ярлыка Android.
+
+The home screen centers the MindKata name above the maple. The Android launcher uses the D4 mark with a black bonsai and red sun.
 
 «Ежедневная тренировка» открывает программу дня. Нажмите на задание для настройки или на «Настроить» для изменения списка. «Начать» запускает всю программу. В свободном каталоге название запускает упражнение, шестерёнка открывает параметры. История и рекорды доступны в «Статистике» отдельно по режимам.
 
@@ -109,11 +113,19 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 ## Сборка
 
-Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните `python3 tool/install_ink.py` и `flutter build apk --release`.
+Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните команды ниже. Для ярлыков Android используйте исходную сетку `assets/6.png`.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.26 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+After generating the Android host, run the commands below. The Java tool builds legacy and adaptive launcher icons from the original D4 tile in `assets/6.png`.
 
-Для установки рядом с предыдущими версиями у alpha.26 отдельный идентификатор dev.tunyaa.shell.brain_training. В каждой версии своя история.
+```sh
+python3 tool/install_ink.py
+java -Djava.awt.headless=true tool/LauncherIcons.java android/app/src/main/res
+flutter build apk --release
+```
+
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.28 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+
+Для установки рядом с предыдущими версиями у alpha.28 отдельный идентификатор dev.tunyaa.home28.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 
