@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ink_reader.dart';
+import 'price_per_kg.dart';
+import 'shopping.dart';
 
 import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
@@ -105,6 +107,10 @@ class Home extends StatelessWidget {
     this.settings,
     this.log, {
     this.search,
+    this.shopping,
+    this.exit,
+    this.kgPractice,
+    this.locked = false,
     super.key,
   });
   final Level level;
@@ -114,10 +120,13 @@ class Home extends StatelessWidget {
   final bool finished;
   final List<Json> history;
   final VoidCallback start, discard, settings, log;
-  final VoidCallback? search;
+  final VoidCallback? search, shopping, exit;
+  final bool? kgPractice;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
+    final kg = kgPractice != null;
     final a = draft;
     final compact = MediaQuery.sizeOf(context).height < 650;
     final active = a?.level ?? level;
@@ -127,7 +136,10 @@ class Home extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.spa_rounded, color: pine, size: 28),
+            if (exit != null)
+              BackButton(onPressed: exit)
+            else
+              const Icon(Icons.spa_rounded, color: pine, size: 28),
             const SizedBox(width: 10),
             Expanded(child: Text('MindKata', style: type(22))),
             IconButton(
@@ -139,6 +151,8 @@ class Home extends StatelessWidget {
           ],
         ),
         if (search != null) button('Поиск цифр', search, light: true),
+        if (shopping != null)
+          button('Расчёт стоимости килограмма', shopping, light: true),
         SizedBox(height: compact ? 8 : 32),
         Text(
           a != null
@@ -150,7 +164,9 @@ class Home extends StatelessWidget {
         ),
         small,
         Text(
-          '${a?.tasks.length ?? count} примеров',
+          kg
+              ? 'Цена за 1 кг · ${a?.tasks.length ?? count} заданий'
+              : '${a?.tasks.length ?? count} примеров',
           style: type(compact ? 28 : 36),
         ),
         gap,
@@ -160,7 +176,7 @@ class Home extends StatelessWidget {
               Expanded(
                 child: Text('Уровень ${active.index + 1}', style: type(20)),
               ),
-              for (var i = 0; i < 5; i++)
+              for (var i = 0; i < (kg ? 3 : 5); i++)
                 Container(
                   width: 12,
                   height: 7,
@@ -174,11 +190,16 @@ class Home extends StatelessWidget {
           ),
           SizedBox(height: compact ? 8 : 24),
           if (a == null) ...[
-            Text(switch (display) {
-              DisplayMode.single => 'По одному примеру',
-              DisplayMode.list => 'Список примеров',
-              DisplayMode.table => 'Таблица примеров',
-            }, style: type(17)),
+            Text(
+              kg
+                  ? display.label
+                  : switch (display) {
+                      DisplayMode.single => 'По одному примеру',
+                      DisplayMode.list => 'Список примеров',
+                      DisplayMode.table => 'Таблица примеров',
+                    },
+              style: type(17),
+            ),
             Text(mode.label, style: type(16, muted, FontWeight.w400)),
           ] else ...[
             FittedBox(
@@ -205,13 +226,15 @@ class Home extends StatelessWidget {
             ),
             line('Время', clock(a.total)),
           ],
-          if (!compact || a == null) ...[
+          if (kgPractice != true && (!compact || a == null)) ...[
             gap,
             line('Личный рекорд', best == null ? '—' : clock(best)),
           ],
         ], color: mint),
         gap,
-        if (a == null)
+        if (locked)
+          Text('Ежедневная тренировка выполнена', style: type(18))
+        else if (a == null)
           button('Начать', start)
         else
           Row(
@@ -255,7 +278,9 @@ class Home extends StatelessWidget {
         button('Настроить', settings, light: true),
         gap,
         Text(
-          finished && a == null
+          kg
+              ? 'Введите цену одного килограмма в целых рублях.'
+              : finished && a == null
               ? 'Тренировка на сегодня выполнена. Повтор не меняет рекорд.'
               : 'В конце решите ошибочные примеры ещё раз.',
           style: type(15, muted, FontWeight.w400),
@@ -281,6 +306,7 @@ class Settings extends StatelessWidget {
     this.paused,
     this.select,
     this.back, {
+    this.kgPractice,
     super.key,
   });
   final AnswerMode mode;
@@ -288,6 +314,7 @@ class Settings extends StatelessWidget {
   final DisplayMode display;
   final ValueChanged<DisplayMode> changeDisplay;
   final Level level;
+  final bool? kgPractice;
   final bool paused;
   final ValueChanged<Level> select;
   final VoidCallback back;
@@ -299,7 +326,9 @@ class Settings extends StatelessWidget {
       gap,
       if (paused)
         Text(
-          'Количество примеров, способ ответа и уровень изменятся со следующей тренировки.',
+          kgPractice != null
+              ? 'Изменения вступят в силу со следующей тренировки.'
+              : 'Количество примеров, способ ответа и уровень изменятся со следующей тренировки.',
           style: type(16, muted),
         ),
       Text('Способ ответа', style: type(18)),
@@ -361,19 +390,30 @@ class Settings extends StatelessWidget {
         ],
       ),
       gap,
-      Text('Количество примеров', style: type(18)),
-      small,
-      SegmentedButton<int>(
-        segments: [
-          for (final n in const [25, 50, 100])
-            ButtonSegment(value: n, label: Text('$n')),
-        ],
-        selected: {count},
-        onSelectionChanged: (v) => changeCount(v.single),
-      ),
-      gap,
+      if (kgPractice != false) ...[
+        Text(
+          kgPractice == true ? 'Количество заданий' : 'Количество примеров',
+          style: type(18),
+        ),
+        small,
+        SegmentedButton<int>(
+          segments: [
+            for (final n
+                in kgPractice == true ? shoppingLengths : const [25, 50, 100])
+              ButtonSegment(value: n, label: Text('$n')),
+          ],
+          selected: {count},
+          onSelectionChanged: (v) => changeCount(v.single),
+        ),
+        gap,
+      ],
+      if (kgPractice != null)
+        Text(
+          'Допустимая погрешность ±${tolerances[level.index]}%',
+          style: type(17),
+        ),
       Text('Сложность', style: type(18)),
-      for (final l in Level.values) ...[
+      for (final l in Level.values.take(kgPractice == null ? 5 : 3)) ...[
         small,
         ListTile(
           enableFeedback: false,
@@ -382,7 +422,16 @@ class Settings extends StatelessWidget {
           ),
           tileColor: level == l ? mint : Colors.white,
           title: Text('Уровень ${l.index + 1}', style: type(17)),
-          subtitle: Text(shapes[l.index], style: type(16, muted)),
+          subtitle: Text(
+            kgPractice == null
+                ? shapes[l.index]
+                : const [
+                    '50, 100, 200, 250, 500 или 2000 г',
+                    'Шаг массы 10 г',
+                    'Шаг массы 1 г',
+                  ][l.index],
+            style: type(16, muted),
+          ),
           trailing: Icon(
             level == l ? Icons.check_circle : Icons.circle_outlined,
             color: pine,
@@ -492,7 +541,13 @@ class Play extends StatelessWidget {
             flex: 4,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(a.current.expression.text, style: type(46)),
+              child: Text(
+                a.prices == null
+                    ? a.current.expression.text
+                    : '${a.current.expression.text}\n1 кг = ? ₽',
+                textAlign: TextAlign.center,
+                style: type(46),
+              ),
             ),
           ),
         if (a.mode == AnswerMode.keyboard && display == DisplayMode.single)
@@ -534,12 +589,15 @@ class Play extends StatelessWidget {
                       ),
                     )
                   : mistake == null
-                  ? display == DisplayMode.table &&
-                            a.level.index >= Level.three.index
+                  ? display != DisplayMode.single && a.prices != null ||
+                            display == DisplayMode.table &&
+                                a.level.index >= Level.three.index
                         ? FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              a.current.expression.text,
+                              a.prices == null
+                                  ? a.current.expression.text
+                                  : "${a.current.expression.text} · 1 кг = ? ₽",
                               style: type(22),
                             ),
                           )
@@ -620,7 +678,10 @@ class TaskTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, box) {
-      final long = a.handwritten || a.level.index >= Level.three.index;
+      final long =
+          a.prices != null ||
+          a.handwritten ||
+          a.level.index >= Level.three.index;
       final rows = (box.maxHeight / (long ? 62 : 46))
           .floor()
           .clamp(1, 20)
@@ -650,7 +711,7 @@ class TaskTable extends StatelessWidget {
     final task = a.passTask(i);
     final selected = i == a.passPosition;
     final reply = a.passAnswer(i);
-    final wrong = reply != null && reply != task.expression.answer;
+    final wrong = reply != null && !a.accepts(task, reply);
     final textColor = selected
         ? Colors.white
         : wrong
@@ -806,9 +867,7 @@ class _TaskListState extends State<TaskList> {
           final selected = row == current;
           final past = !retry && row < current;
           final wrong =
-              past &&
-              !a.handwritten &&
-              a.answers[row] != task.expression.answer;
+              past && !a.handwritten && !a.accepts(task, a.answers[row]);
           final color = selected
               ? Colors.white
               : wrong
@@ -915,7 +974,9 @@ class History extends StatelessWidget {
           '${date.day}.${date.month}.${date.year}  ·  Ур. ${r["level"] + 1}',
         ),
         subtitle: Text(
-          '${r["practice"] ? "Свободная" : "Основная"} · ${r["count"] ?? 100} прим. · ${r["accuracy"]}%',
+          r['kg'] == true
+              ? '${r["count"]} заданий · Ошибок: ${r["errors"]}'
+              : '${r["practice"] ? "Свободная" : "Основная"} · ${r["count"] ?? 100} прим. · ${r["accuracy"]}%',
         ),
         trailing: Text(clock(r['total']), style: type(18)),
       );
@@ -939,7 +1000,10 @@ class Summary extends StatelessWidget {
     return ListView(
       padding: inset,
       children: [
-        heading('${r["count"] ?? 100} примеров', back),
+        heading(
+          r['kg'] == true ? 'Цена за 1 кг' : '${r["count"] ?? 100} примеров',
+          back,
+        ),
         gap,
         panel([
           Text('Итоговое время', style: type(16, muted)),
@@ -957,7 +1021,10 @@ class Summary extends StatelessWidget {
         panel([
           line('Уровень', '${r["level"] + 1}'),
           line('Ошибки', '${r["errors"]}'),
-          line('Точность первого прохода', '${r["accuracy"]}%'),
+          if (r['kg'] == true)
+            line('Задания', '${r["count"]}')
+          else
+            line('Точность первого прохода', '${r["accuracy"]}%'),
           const Divider(),
           line('Прежний рекорд', old == null ? '—' : clock(old)),
           line(

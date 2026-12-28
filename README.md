@@ -1,6 +1,16 @@
 # MindKata
 
-«100 примеров» и «Поиск цифр» · Android · 0.1.0-alpha.11
+«100 примеров», «Поиск цифр» и «Расчёт стоимости килограмма» · Android
+
+## Расчёт стоимости килограмма / Price per kilogram
+
+На главной странице выберите «Расчёт стоимости килограмма», затем режим. В ежедневной тренировке 10 заданий. В свободной выберите 5, 10 или 20 в настройках. Введите цену килограмма в целых рублях. Допуск на уровнях 1–3 составляет ±5%, ±3% и ±1% от точного значения. При самопроверке отметьте ответы вне показанного диапазона. На паузе можно продолжить попытку. Выход из свободного режима с подтверждением удаляет незавершённую попытку. Настройки и история режимов независимы.
+
+Select the price exercise on the home screen and choose daily (10 tasks) or practice (5, 10 or 20). Enter whole rubles per kilogram. Levels 1–3 allow ±5%, ±3% and ±1% of the exact price. During self-review, mark answers outside the displayed inclusive range. Pause to resume later. Confirming exit from practice discards the unfinished attempt. Each mode has separate settings and history.
+
+Для подключения к оболочке используйте `openPricePerKg(context, practice: …)`. Модель товара и генератор массы находятся в `lib/shopping.dart`. Реализация соответствует правилам расчёта из раздела 6 спецификации 1.20.
+
+The shell entry point is `openPricePerKg(context, practice: …)`. The shared offer model and weight generator live in `lib/shopping.dart`. See section 6 of specification 1.20 for the calculation rules.
 
 ## Поиск цифр / Digit search
 

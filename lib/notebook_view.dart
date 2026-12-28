@@ -14,7 +14,7 @@ class PaperMetrics {
     );
     double width = 0, height = 0;
     for (final t in a.tasks) {
-      painter.text = TextSpan(style: type(17), text: paperText(t, true));
+      painter.text = TextSpan(style: type(17), text: paperText(t, true, a));
       painter.layout();
       if (painter.width > width) width = painter.width;
       if (painter.height > height) height = painter.height;
@@ -35,7 +35,9 @@ class PaperMetrics {
   }
 }
 
-String paperText(Task t, bool reveal) {
+String paperText(Task t, bool reveal, [Attempt? attempt]) {
+  if (attempt?.prices != null)
+    return '${t.expression.text}\n1 кг = ${reveal ? attempt!.solution(t) : "? ₽"}';
   final answer = reveal
       ? t.expression.answer.toString().replaceFirst('-', '−')
       : '';
@@ -198,7 +200,11 @@ class NotebookView extends StatelessWidget {
       builder: (_, box) {
         final columnWidth = box.maxWidth / layout.columns;
         final wrap = columnWidth < metrics.width;
-        final rowHeight = wrap ? metrics.height * 1.6 : metrics.height;
+        final rowHeight = a.prices != null
+            ? 84.0
+            : wrap
+            ? metrics.height * 1.6
+            : metrics.height;
         return Wrap(
           children: [
             for (int i = a.sheetStart; i < a.sheetEnd; i++)
@@ -253,9 +259,17 @@ class NotebookView extends StatelessWidget {
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    check
-                                        ? '= ${task.expression.answer}'
-                                              .replaceAll('-', '−')
+                                    a.prices != null
+                                        ? (check
+                                              ? a
+                                                    .solution(task)
+                                                    .replaceFirst(' · ', '\n')
+                                              : '1 кг = ? ₽')
+                                        : check
+                                        ? '= ${a.solution(task)}'.replaceAll(
+                                            '-',
+                                            '−',
+                                          )
                                         : '=',
                                     style: type(17, marked ? red : ink),
                                   ),
@@ -294,7 +308,7 @@ class NotebookView extends StatelessWidget {
                                 ? Alignment.center
                                 : Alignment.centerLeft,
                             child: Text(
-                              paperText(task, check),
+                              paperText(task, check, a),
                               style: type(single ? 36 : 17, marked ? red : ink),
                             ),
                           ),

@@ -45,6 +45,30 @@ Future<void> launch() async {
   }
 }
 
+Future<void> openPricePerKg(
+  BuildContext context, {
+  required bool practice,
+}) async {
+  final data = await LocalData.open(
+    path: practice ? 'kg-free.db' : 'kg-daily.db',
+  );
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Training(
+        data,
+        data.level,
+        practice ? null : data.draft,
+        data.history,
+        kgPractice: practice,
+        count: practice && data.count != 100 ? data.count : 10,
+        mode: data.mode,
+        display: data.display,
+      ),
+    ),
+  );
+}
+
 enum Screen { home, settings, countdown, play, history, result }
 
 class Training extends StatefulWidget {
@@ -54,11 +78,13 @@ class Training extends StatefulWidget {
     this.draft,
     this.history, {
     super.key,
+    this.kgPractice,
     this.count = 100,
     this.stopwatch,
     this.mode = AnswerMode.keyboard,
     this.display = DisplayMode.single,
   });
+  final bool? kgPractice;
   final int count;
   final Stopwatch? stopwatch;
   final AnswerMode mode;
@@ -72,6 +98,31 @@ class Training extends StatefulWidget {
 }
 
 class _TrainingState extends State<Training> with WidgetsBindingObserver {
+  bool get kg => widget.kgPractice != null;
+  Future<void> exitKg() async {
+    if (widget.kgPractice == true && attempt != null) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Выйти из тренировки?'),
+          content: const Text('Прогресс свободной тренировки будет потерян.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Остаться'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Выйти'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   late Level level = widget.level;
   late AnswerMode mode = widget.mode;
   late DisplayMode display = widget.display;
@@ -121,7 +172,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     try {
       await widget.store.save(
         level,
-        attempt,
+        widget.kgPractice == true ? null : attempt,
         result: snapshot,
         count: count,
         mode: mode,
@@ -171,13 +222,22 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       setState(expire);
       return;
     }
-    attempt ??= Attempt(
-      level,
-      DateTime.now(),
-      completedToday,
-      generate(level, count: count),
-      mode: mode,
-    );
+    if (widget.kgPractice == false && completedToday) return;
+    attempt ??= kg
+        ? Attempt.kilograms(
+            level,
+            DateTime.now(),
+            widget.kgPractice!,
+            count,
+            mode,
+          )
+        : Attempt(
+            level,
+            DateTime.now(),
+            completedToday,
+            generate(level, count: count),
+            mode: mode,
+          );
     if (attempt!.onPaper) {
       metrics = PaperMetrics.measure(inner, attempt!);
       attempt!.book ??= metrics!.prepare(
@@ -346,7 +406,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       mode,
       display,
       attempt,
-      completedToday,
+      widget.kgPractice ?? completedToday,
       history,
       () => start(inner, box.biggest),
       () {
@@ -359,7 +419,35 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       },
       () => setState(() => screen = Screen.settings),
       () => setState(() => screen = Screen.history),
-      search: widget.store is LocalData
+      kgPractice: widget.kgPractice,
+      exit: kg ? exitKg : null,
+      locked: widget.kgPractice == false && completedToday,
+      shopping: !kg && widget.store is LocalData
+          ? () async {
+              final practice = await showModalBottomSheet<bool>(
+                context: inner,
+                builder: (ctx) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final free in [false, true])
+                        ListTile(
+                          title: Text(
+                            free
+                                ? 'Свободная тренировка'
+                                : 'Ежедневная тренировка',
+                          ),
+                          onTap: () => Navigator.pop(ctx, free),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+              if (practice != null && inner.mounted)
+                await openPricePerKg(inner, practice: practice);
+            }
+          : null,
+      search: !kg && widget.store is LocalData
           ? () => Navigator.of(inner).push(
               MaterialPageRoute(
                 builder: (_) => SearchPage((widget.store as LocalData).search),
@@ -388,11 +476,12 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       (value) {
         setState(() {
           level = value;
-          screen = Screen.home;
+          if (!kg) screen = Screen.home;
         });
         save();
       },
       back,
+      kgPractice: widget.kgPractice,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
     Screen.play when attempt!.onPaper => NotebookView(
@@ -426,49 +515,58 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   };
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'MindKata',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
-      scaffoldBackgroundColor: paper,
-    ),
-    home: PopScope(
-      canPop: screen == Screen.home,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) back();
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (failed)
-                TextButton(
-                  onPressed: save,
-                  child: const Text('Не удалось сохранить. Повторить'),
-                ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1280),
-                    child: LayoutBuilder(
-                      builder: (inner, box) {
-                        final view = page(inner, box);
-                        if (screen == Screen.play && attempt!.onPaper)
-                          return view;
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: view,
-                          ),
-                        );
-                      },
-                    ),
+  Widget build(BuildContext context) => kg
+      ? body()
+      : MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'MindKata',
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
+            scaffoldBackgroundColor: paper,
+          ),
+          home: body(),
+        );
+  Widget body() => PopScope(
+    canPop: !kg && screen == Screen.home,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) {
+        if (kg && screen == Screen.home) {
+          exitKg();
+        } else {
+          back();
+        }
+      }
+    },
+    child: Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (failed)
+              TextButton(
+                onPressed: save,
+                child: const Text('Не удалось сохранить. Повторить'),
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: LayoutBuilder(
+                    builder: (inner, box) {
+                      final view = page(inner, box);
+                      if (screen == Screen.play && attempt!.onPaper)
+                        return view;
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: view,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
