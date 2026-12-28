@@ -1,6 +1,18 @@
 # MindKata
 
-«100 примеров» и «Поиск цифр» · Android · 0.1.0-alpha.11
+Зашифрованная арифметика · Android · 0.1.0-alpha.14
+
+## Зашифрованная арифметика / Coded arithmetic
+
+Откройте «Зашифрованная арифметика» → «Настроить». На первом уровне заменяются знаки действий, на втором также чётные цифры, на третьем все цифры. Ключ закреплён сверху. Вводите ответы цифрами. Ежедневная попытка содержит 30 заданий, свободная — 10 или 30. Время исправлений входит в итог, пауза, самопроверка и ожидание распознавания исключены. Продолжить можно в день старта. В истории по умолчанию показаны основные попытки за 30 дней. Отключите фильтр для просмотра свободных попыток.
+
+Open «Зашифрованная арифметика» → «Настроить». The levels replace operators, then also even digits, then all digits. Use the pinned key and answer in ordinary digits. Daily runs have 30 tasks and practice runs have 10 or 30. Timing includes corrections and excludes pauses, review and recognition waits. Resume on the same day. History defaults to 30 days of daily attempts. Turn off the filter to see practice sessions.
+
+The temporary entry opens Training with coded enabled and LocalData.open(path: 'coded.db', coded: true). The draft contains the exact key and encoded expressions. Only daily flawless runs set level records. The preview installs separately as dev.tunyaa.coded.brain_training.
+
+Шрифт KataKey содержит 30 глифов из Noto Sans Symbols и Noto Sans Symbols 2, приведённых к единому размеру. Порядок задан в Cipher.symbols. Лицензия приведена в assets/OFL.txt.
+
+KataKey uses 30 normalized glyphs from Noto Sans Symbols and Noto Sans Symbols 2 in Cipher.symbols order. See assets/OFL.txt for the license.
 
 ## Поиск цифр / Digit search
 

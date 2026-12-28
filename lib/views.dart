@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'ink_reader.dart';
+import 'cipher.dart';
 
 import 'hundred/attempt.dart';
 import 'hundred/generator.dart';
@@ -30,6 +31,7 @@ TextStyle type(
   Color color = ink,
   FontWeight weight = FontWeight.w600,
 ]) => TextStyle(
+  fontFamilyFallback: const ['KataKey'],
   fontSize: size,
   color: color,
   fontWeight: weight,
@@ -105,6 +107,10 @@ class Home extends StatelessWidget {
     this.settings,
     this.log, {
     this.search,
+    this.openCoded,
+    this.exit,
+    this.free,
+    this.coded = false,
     super.key,
   });
   final Level level;
@@ -114,22 +120,35 @@ class Home extends StatelessWidget {
   final bool finished;
   final List<Json> history;
   final VoidCallback start, discard, settings, log;
-  final VoidCallback? search;
+  final VoidCallback? search, openCoded, exit, free;
+  final bool coded;
 
   @override
   Widget build(BuildContext context) {
     final a = draft;
     final compact = MediaQuery.sizeOf(context).height < 650;
     final active = a?.level ?? level;
-    final best = recordFor(history, active, a?.tasks.length ?? count);
+    final best = recordFor(
+      history,
+      active,
+      coded ? 30 : a?.tasks.length ?? count,
+    );
     return ListView(
       padding: inset,
       children: [
         Row(
           children: [
-            const Icon(Icons.spa_rounded, color: pine, size: 28),
+            if (exit != null)
+              IconButton(onPressed: exit, icon: const Icon(Icons.arrow_back))
+            else
+              const Icon(Icons.spa_rounded, color: pine, size: 28),
             const SizedBox(width: 10),
-            Expanded(child: Text('MindKata', style: type(22))),
+            Expanded(
+              child: Text(
+                coded ? 'Зашифрованная арифметика' : 'MindKata',
+                style: type(coded ? 18 : 22),
+              ),
+            ),
             IconButton(
               onPressed: log,
               tooltip: 'История',
@@ -139,6 +158,10 @@ class Home extends StatelessWidget {
           ],
         ),
         if (search != null) button('Поиск цифр', search, light: true),
+        if (openCoded != null) ...[
+          small,
+          button('Зашифрованная арифметика', openCoded, light: true),
+        ],
         SizedBox(height: compact ? 8 : 32),
         Text(
           a != null
@@ -150,7 +173,7 @@ class Home extends StatelessWidget {
         ),
         small,
         Text(
-          '${a?.tasks.length ?? count} примеров',
+          '${a?.tasks.length ?? (coded && !finished ? 30 : count)} примеров',
           style: type(compact ? 28 : 36),
         ),
         gap,
@@ -160,7 +183,7 @@ class Home extends StatelessWidget {
               Expanded(
                 child: Text('Уровень ${active.index + 1}', style: type(20)),
               ),
-              for (var i = 0; i < 5; i++)
+              for (var i = 0; i < (coded ? 3 : 5); i++)
                 Container(
                   width: 12,
                   height: 7,
@@ -211,7 +234,10 @@ class Home extends StatelessWidget {
           ],
         ], color: mint),
         gap,
-        if (a == null)
+        if (a == null && coded) ...[
+          if (!finished) ...[button('Ежедневная · 30', start), small],
+          button('Свободная · $count', free, light: !finished),
+        ] else if (a == null)
           button('Начать', start)
         else
           Row(
@@ -252,7 +278,7 @@ class Home extends StatelessWidget {
             ],
           ),
         small,
-        button('Настроить', settings, light: true),
+        if (!coded || a == null) button('Настроить', settings, light: true),
         gap,
         Text(
           finished && a == null
@@ -281,6 +307,7 @@ class Settings extends StatelessWidget {
     this.paused,
     this.select,
     this.back, {
+    this.coded = false,
     super.key,
   });
   final AnswerMode mode;
@@ -288,7 +315,7 @@ class Settings extends StatelessWidget {
   final DisplayMode display;
   final ValueChanged<DisplayMode> changeDisplay;
   final Level level;
-  final bool paused;
+  final bool paused, coded;
   final ValueChanged<Level> select;
   final VoidCallback back;
   @override
@@ -361,11 +388,14 @@ class Settings extends StatelessWidget {
         ],
       ),
       gap,
-      Text('Количество примеров', style: type(18)),
+      Text(
+        coded ? 'Свободная тренировка' : 'Количество примеров',
+        style: type(18),
+      ),
       small,
       SegmentedButton<int>(
         segments: [
-          for (final n in const [25, 50, 100])
+          for (final n in coded ? const [10, 30] : const [25, 50, 100])
             ButtonSegment(value: n, label: Text('$n')),
         ],
         selected: {count},
@@ -373,7 +403,7 @@ class Settings extends StatelessWidget {
       ),
       gap,
       Text('Сложность', style: type(18)),
-      for (final l in Level.values) ...[
+      for (final l in Level.values.take(coded ? 3 : 5)) ...[
         small,
         ListTile(
           enableFeedback: false,
@@ -382,7 +412,16 @@ class Settings extends StatelessWidget {
           ),
           tileColor: level == l ? mint : Colors.white,
           title: Text('Уровень ${l.index + 1}', style: type(17)),
-          subtitle: Text(shapes[l.index], style: type(16, muted)),
+          subtitle: Text(
+            coded
+                ? const [
+                    'Знаки действий',
+                    'Действия и чётные цифры',
+                    'Действия и все цифры',
+                  ][l.index]
+                : shapes[l.index],
+            style: type(16, muted),
+          ),
           trailing: Icon(
             level == l ? Icons.check_circle : Icons.circle_outlined,
             color: pine,
@@ -598,7 +637,14 @@ class Play extends StatelessWidget {
               flex: 3,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: row.split('').map(digitButton).toList(),
+                children: row
+                    .split('')
+                    .map(
+                      (v) => v == '−' && a.cipher != null
+                          ? const Spacer()
+                          : digitButton(v),
+                    )
+                    .toList(),
               ),
             ),
           small,
@@ -750,7 +796,9 @@ class TaskList extends StatefulWidget {
 
 class _TaskListState extends State<TaskList> {
   static const height = 48.0;
-  int get active => widget.attempt.correcting ? 0 : widget.submitted;
+  int get active => widget.attempt.correcting
+      ? (widget.attempt.handwritten ? widget.attempt.passPosition : 0)
+      : widget.submitted;
   late final controller = ScrollController(
     keepScrollOffset: false,
     initialScrollOffset: active > 0 ? (active - 1) * height : 0,
@@ -886,41 +934,86 @@ class _TaskListState extends State<TaskList> {
   }
 }
 
-class History extends StatelessWidget {
-  const History(this.rows, this.select, this.back, {super.key});
+class History extends StatefulWidget {
+  const History(
+    this.rows,
+    this.select,
+    this.back, {
+    this.coded = false,
+    super.key,
+  });
+  final bool coded;
   final List<Json> rows;
   final ValueChanged<Json> select;
   final VoidCallback back;
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
-    padding: inset,
-    itemCount: rows.length + 1,
-    itemBuilder: (_, i) {
-      if (i == 0)
-        return Column(
-          children: [
-            heading('История', back),
-            gap,
-            if (rows.isEmpty)
-              const Text('Здесь появятся завершённые тренировки.'),
-          ],
+  State<History> createState() => _HistoryState();
+}
+
+class _HistoryState extends State<History> {
+  bool errors = false, all = false;
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year, now.month, now.day - 29);
+    final rows = !widget.coded || all
+        ? widget.rows
+        : widget.rows
+              .where(
+                (r) =>
+                    !r['practice'] &&
+                    !DateTime.parse(r['start']).isBefore(cutoff),
+              )
+              .toList();
+    return ListView.builder(
+      padding: inset,
+      itemCount: rows.length + 1,
+      itemBuilder: (_, i) {
+        if (i == 0)
+          return Column(
+            children: [
+              heading('История', widget.back),
+              if (widget.coded) ...[
+                small,
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Время')),
+                    ButtonSegment(value: true, label: Text('Ошибки')),
+                  ],
+                  selected: {errors},
+                  onSelectionChanged: (v) => setState(() => errors = v.single),
+                ),
+                SwitchListTile(
+                  title: const Text('Только основные за 30 дней'),
+                  value: !all,
+                  onChanged: (v) => setState(() => all = !v),
+                ),
+              ],
+              gap,
+              if (rows.isEmpty)
+                const Text('Здесь появятся завершённые тренировки.'),
+            ],
+          );
+        final r = rows[i - 1];
+        final date = DateTime.parse(r['end']);
+        return ListTile(
+          enableFeedback: false,
+          onTap: () => widget.select(r),
+          title: Text(
+            '${date.day}.${date.month}.${date.year}  ·  Ур. ${r["level"] + 1}',
+          ),
+          subtitle: Text(
+            '${r["practice"] ? "Свободная" : "Основная"} · ${r["count"] ?? 100} прим. · ${r["accuracy"]}%',
+          ),
+          trailing: Text(
+            errors ? '${r['errors']}' : clock(r['total']),
+            style: type(18),
+          ),
         );
-      final r = rows[i - 1];
-      final date = DateTime.parse(r['end']);
-      return ListTile(
-        enableFeedback: false,
-        onTap: () => select(r),
-        title: Text(
-          '${date.day}.${date.month}.${date.year}  ·  Ур. ${r["level"] + 1}',
-        ),
-        subtitle: Text(
-          '${r["practice"] ? "Свободная" : "Основная"} · ${r["count"] ?? 100} прим. · ${r["accuracy"]}%',
-        ),
-        trailing: Text(clock(r['total']), style: type(18)),
-      );
-    },
-  );
+      },
+    );
+  }
 }
 
 class Summary extends StatelessWidget {
@@ -976,4 +1069,64 @@ class Summary extends StatelessWidget {
       ],
     );
   }
+}
+
+class CipherKey extends StatelessWidget {
+  const CipherKey(this.cipher, {super.key});
+  final Cipher cipher;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: mint,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final start in [0, 4, 9])
+                if (start < cipher.values.length)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 3,
+                      horizontal: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        for (
+                          var i = start;
+                          i < start + (start == 0 ? 4 : 5);
+                          i++
+                        )
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  cipher.values[i],
+                                  style: type(15).copyWith(height: 1.1),
+                                ),
+                                Text(
+                                  cipher.glyphs[i],
+                                  style: const TextStyle(
+                                    fontFamily: 'KataKey',
+                                    fontSize: 22,
+                                    height: 1.1,
+                                    color: pine,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

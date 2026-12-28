@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'generator.dart';
+import '../cipher.dart';
 
 part 'notebook.dart';
 
@@ -23,14 +24,21 @@ enum AnswerMode {
   final String label;
 }
 
-List<int> alternatives(Level level, int answer, Random rng) {
-  final (low, high) = switch (level) {
-    Level.one => (0, 18),
-    Level.two => (1, 29),
-    Level.three => (0, 60),
-    Level.four => (-729, 729),
-    Level.five => (-20736, 20736),
-  };
+List<int> alternatives(
+  Level level,
+  int answer,
+  Random rng, {
+  bool coded = false,
+}) {
+  final (low, high) = coded
+      ? (0, 81)
+      : switch (level) {
+          Level.one => (0, 18),
+          Level.two => (1, 29),
+          Level.three => (0, 60),
+          Level.four => (-729, 729),
+          Level.five => (-20736, 20736),
+        };
   final offsets = [
     1,
     2,
@@ -69,10 +77,12 @@ class Attempt {
     this.started,
     this.practice,
     this.tasks, {
+    this.cipher,
     this.mode = AnswerMode.keyboard,
   }) : _pass = List.generate(tasks.length, (i) => i, growable: false),
        queue = List.generate(tasks.length, (i) => i);
 
+  final Cipher? cipher;
   final Level level;
   final AnswerMode mode;
   Notebook? book;
@@ -83,6 +93,7 @@ class Attempt {
       level,
       current.expression.answer,
       Random(),
+      coded: cipher != null,
     );
   }
 
@@ -199,6 +210,7 @@ class Attempt {
   bool resumable(DateTime now) => day(now) == day(started);
 
   void edit(String key) {
+    if (cipher != null && key == '−') return;
     if (key == '⌫') {
       if (input.isNotEmpty) input = input.substring(0, input.length - 1);
     } else if (key == '−') {
@@ -233,6 +245,7 @@ class Attempt {
   Json toJson() => {
     'level': level.index,
     'mode': mode.name,
+    if (cipher != null) 'cipher': cipher!.glyphs,
     if (onPaper) ...{
       'book': book!.toJson(),
       'pass': _pass,
@@ -279,6 +292,9 @@ class Attempt {
           expression: (text: rows[i][0] as String, answer: rows[i][1] as int),
         ),
       ),
+      cipher: data['cipher'] == null
+          ? null
+          : Cipher(Level.values[data['level']], data['cipher']),
       mode: AnswerMode.values.byName(data['mode'] ?? 'keyboard'),
     );
     if (a.onPaper) {

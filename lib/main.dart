@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math';
+import 'cipher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,11 +56,13 @@ class Training extends StatefulWidget {
     this.draft,
     this.history, {
     super.key,
+    this.coded = false,
     this.count = 100,
     this.stopwatch,
     this.mode = AnswerMode.keyboard,
     this.display = DisplayMode.single,
   });
+  final bool coded;
   final int count;
   final Stopwatch? stopwatch;
   final AnswerMode mode;
@@ -165,11 +169,42 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     (r) => !r['practice'] && r['start'].startsWith(day(DateTime.now())),
   );
 
-  void start(BuildContext inner, Size available) {
+  Future<void> openCoded(BuildContext inner) async {
+    final data = await LocalData.open(path: 'coded.db', coded: true);
+    if (!inner.mounted) return;
+    await Navigator.of(inner).push(
+      MaterialPageRoute(
+        builder: (_) => Training(
+          data,
+          data.level,
+          data.draft,
+          data.history,
+          coded: true,
+          count: data.count,
+          mode: data.mode,
+          display: data.display,
+        ),
+      ),
+    );
+  }
+
+  void start(BuildContext inner, Size available, {bool free = false}) {
     if (busy || pending != null) return;
     if (attempt != null && !attempt!.resumable(DateTime.now())) {
       setState(expire);
       return;
+    }
+    if (attempt == null && widget.coded) {
+      final random = Random();
+      final cipher = Cipher.random(level, random);
+      attempt = Attempt(
+        level,
+        DateTime.now(),
+        free,
+        cipher.generate(free ? count : 30, random),
+        mode: mode,
+        cipher: cipher,
+      );
     }
     attempt ??= Attempt(
       level,
@@ -359,7 +394,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       },
       () => setState(() => screen = Screen.settings),
       () => setState(() => screen = Screen.history),
-      search: widget.store is LocalData
+      coded: widget.coded,
+      exit: widget.coded ? () => Navigator.of(inner).maybePop() : null,
+      openCoded: !widget.coded && widget.store is LocalData
+          ? () => openCoded(inner)
+          : null,
+      free: () => start(inner, box.biggest, free: true),
+      search: !widget.coded && widget.store is LocalData
           ? () => Navigator.of(inner).push(
               MaterialPageRoute(
                 builder: (_) => SearchPage((widget.store as LocalData).search),
@@ -393,6 +434,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         save();
       },
       back,
+      coded: widget.coded,
     ),
     Screen.countdown => Center(child: Text('$counter', style: type(112))),
     Screen.play when attempt!.onPaper => NotebookView(
@@ -409,7 +451,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
               mistake,
               input,
               pause,
-              attempt!.handwritten && attempt!.correcting
+              !widget.coded && attempt!.handwritten && attempt!.correcting
                   ? DisplayMode.table
                   : display,
             ),
@@ -421,54 +463,76 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         fromHistory = true;
       }),
       back,
+      coded: widget.coded,
     ),
     Screen.result => Summary(result!, back, fromHistory),
   };
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'MindKata',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
-      scaffoldBackgroundColor: paper,
-    ),
-    home: PopScope(
-      canPop: screen == Screen.home,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) back();
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (failed)
-                TextButton(
-                  onPressed: save,
-                  child: const Text('Не удалось сохранить. Повторить'),
-                ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1280),
-                    child: LayoutBuilder(
-                      builder: (inner, box) {
-                        final view = page(inner, box);
-                        if (screen == Screen.play && attempt!.onPaper)
-                          return view;
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: view,
-                          ),
+  Widget build(BuildContext context) =>
+      widget.coded && Navigator.maybeOf(context) != null
+      ? body()
+      : MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'MindKata',
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
+            scaffoldBackgroundColor: paper,
+          ),
+          home: body(),
+        );
+  Widget body() => PopScope(
+    canPop: screen == Screen.home,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) back();
+    },
+    child: Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (failed)
+              TextButton(
+                onPressed: save,
+                child: const Text('Не удалось сохранить. Повторить'),
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: LayoutBuilder(
+                    builder: (inner, box) {
+                      final view = page(inner, box);
+                      if (screen == Screen.play && attempt!.cipher != null) {
+                        return Column(
+                          children: [
+                            CipherKey(attempt!.cipher!),
+                            Expanded(
+                              child: attempt!.onPaper
+                                  ? view
+                                  : ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 520,
+                                      ),
+                                      child: view,
+                                    ),
+                            ),
+                          ],
                         );
-                      },
-                    ),
+                      }
+                      if (screen == Screen.play && attempt!.onPaper)
+                        return view;
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: view,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),

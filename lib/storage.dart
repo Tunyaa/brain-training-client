@@ -27,7 +27,10 @@ class LocalData implements Storage {
   Attempt? draft;
   final List<Json> history = [];
 
-  static Future<LocalData> open({String path = 'training.db'}) async {
+  static Future<LocalData> open({
+    String path = 'training.db',
+    bool coded = false,
+  }) async {
     const searchSchema =
         'CREATE TABLE digit_search (id TEXT PRIMARY KEY, data TEXT NOT NULL)';
     final db = await openDatabase(
@@ -61,7 +64,11 @@ class LocalData implements Storage {
       },
     );
     final data = LocalData(db);
-    await data.search.load();
+    if (coded) {
+      data.count = 10;
+    } else {
+      await data.search.load();
+    }
     final state = await db.query('state');
     if (state.isNotEmpty) {
       data.count = state.single["count"] as int;
