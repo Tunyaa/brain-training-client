@@ -19,6 +19,7 @@ abstract interface class Storage {
 class LocalData implements Storage {
   LocalData(this.db);
   final Database db;
+  bool temporaryDrafts = false;
   late final search = SearchData(db);
   Level level = Level.one;
   AnswerMode mode = AnswerMode.keyboard;
@@ -93,7 +94,14 @@ class LocalData implements Storage {
     DisplayMode display = DisplayMode.single,
     int count = 100,
   }) {
-    final draft = attempt == null ? null : jsonEncode(attempt.toJson());
+    this.level = level;
+    this.mode = mode;
+    this.display = display;
+    this.count = count;
+    this.draft = attempt;
+    final draft = temporaryDrafts || attempt == null
+        ? null
+        : jsonEncode(attempt.toJson());
     return db.transaction((tx) async {
       await tx.insert('state', {
         'id': 1,

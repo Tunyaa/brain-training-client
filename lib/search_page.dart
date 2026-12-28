@@ -1,3 +1,4 @@
+import 'session.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -6,7 +7,8 @@ import 'hundred/attempt.dart' show Json, clock, day;
 import 'views.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage(this.data, {super.key, this.watch});
+  const SearchPage(this.data, {super.key, this.watch, this.session});
+  final Session? session;
   final SearchData data;
   final Stopwatch? watch;
   @override
@@ -28,11 +30,14 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     expire();
+    if (widget.session != null) start();
   }
 
   void expire() {
     final a = data.draft;
-    if (a != null && day(a.start) != day(DateTime.now())) {
+    if (widget.session == null &&
+        a != null &&
+        day(a.start) != day(DateTime.now())) {
       data.draft = null;
       save();
     }
@@ -58,9 +63,32 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      if (!active) setState(expire);
+      if (autoResume) {
+        autoResume = false;
+        start();
+      } else if (!active)
+        setState(expire);
     } else if (active) {
+      autoResume = widget.session != null;
       pause();
+    }
+  }
+
+  bool autoResume = false;
+  Future<void> leave({bool discard = false}) async {
+    if (result != null) return;
+    if (discard || widget.session!.free) {
+      if (!await confirmExit(context, free: widget.session!.free) || !mounted)
+        return;
+      data.draft = null;
+    }
+    await save();
+    if (mounted && !failed) {
+      if (discard) {
+        widget.session!.discard();
+      } else {
+        widget.session!.leave();
+      }
     }
   }
 
@@ -83,13 +111,18 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
           stop();
         }
       });
+      if (!failed && result != null) widget.session?.finish(result!);
     }
   }
 
   void start() {
     if (active) return;
     expire();
-    data.draft ??= SearchAttempt.generate(data.level, data.free, Random());
+    data.draft ??= SearchAttempt.generate(
+      data.level,
+      widget.session?.free ?? data.free,
+      Random(),
+    );
     base = data.draft!.elapsed;
     watch.reset();
     setState(() {
@@ -101,6 +134,7 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
       setState(() {
         if (--counter == 0) {
           t.cancel();
+          widget.session?.reveal();
           watch.start();
           timer = Timer.periodic(const Duration(milliseconds: 200), (_) {
             final a = data.draft!;
@@ -131,6 +165,10 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
     if (a.done) {
       stop();
       result = a.summary;
+      if (widget.session?.date != null) {
+        result!['program'] = widget.session!.date;
+        result!['free'] = false;
+      }
       data.history.insert(0, result!);
       data.draft = null;
     } else if (!a.found.contains(i)) {
@@ -333,6 +371,10 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
       pause();
       return;
     }
+    if (widget.session != null) {
+      leave();
+      return;
+    }
     if (failed || saving) return;
     if (result != null) {
       setState(() => result = null);
@@ -343,7 +385,12 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !active && result == null && !failed && !saving,
+    canPop:
+        widget.session == null &&
+        !active &&
+        result == null &&
+        !failed &&
+        !saving,
     onPopInvokedWithResult: (popped, _) {
       if (!popped) back();
     },
@@ -353,7 +400,21 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: !active
-                ? menu()
+                ? widget.session == null
+                      ? menu()
+                      : failed
+                      ? TextButton(
+                          onPressed: save,
+                          child: const Text('Повторить сохранение'),
+                        )
+                      : result != null
+                      ? const SizedBox.shrink()
+                      : pausedSession(
+                          widget.session!,
+                          start,
+                          leave,
+                          () => leave(discard: true),
+                        )
                 : counter > 0
                 ? Center(child: Text('$counter', style: type(112)))
                 : board(data.draft!),

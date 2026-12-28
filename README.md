@@ -1,34 +1,40 @@
 # MindKata
 
-«100 примеров» и «Поиск цифр» · Android · 0.1.0-alpha.11
+Android · 0.1.0-alpha.20 · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+
+«Ежедневная тренировка» открывает программу дня. Нажмите на задание для настройки или на «Настроить» для изменения списка. «Начать» запускает всю программу. В свободном каталоге название запускает упражнение, шестерёнка открывает параметры. История и рекорды доступны в «Статистике» отдельно по режимам.
+
+Open the daily program to edit settings per row or change the list with «Настроить». Start the entire sequence with «Начать». In free practice, tap an exercise to start or its gear to configure it. Statistics separates daily and free results and records.
+
+**Тестовая установка.** Из-за временной подписи сборка устанавливается отдельно. Оставьте предыдущую версию на телефоне для доступа к её данным. История между пакетами автоматически не переносится.
 
 ## Поиск цифр / Digit search
 
-На главном экране откройте «Поиск цифр». Выберите уровень и найдите все вхождения образца на поле 5×6, 7×9 или 8×12. Зелёная отметка остаётся, красная исчезает через 500 мс. Ошибки не добавляют время. После паузы или перезапуска в тот же день нажмите «Продолжить». Отсчёт и пауза не входят в результат. История поиска находится под настройками уровня. Только первое завершение поиска за день может дать рекорд своего уровня, если нет ошибок. Повторы свободные. Сброс не затрагивает сотню.
+Найдите все вхождения образца на поле 5×6, 7×9 или 8×12. Зелёная отметка остаётся, красная исчезает через 500 мс. Ошибки не добавляют время. После паузы или перезапуска в тот же день нажмите «Продолжить» в ежедневной программе.
 
-Open «Поиск цифр» on the home screen and find all matches on a 5×6, 7×9 or 8×12 board. Green marks persist. Red marks last 500 ms. Errors add no time. Resume offline on the same day, including after a restart. Pauses and countdowns are excluded. Search history appears below the level selector. Only the first completed search of the day can set a level record if flawless. Repeats are free practice. Discarding a search leaves arithmetic intact.
+Find all matches on a 5×6, 7×9 or 8×12 board. Green marks persist. Red marks last 500 ms. Errors add no time. Resume daily attempts offline on the same day.
 
 The preview uses a temporary signing key and a separate Android package. Keep older builds installed to retain their history. There is no automatic transfer. Run flutter analyze and flutter test with Flutter 3.35.7.
 
 ## 100 примеров / Arithmetic
 
-В настройках выберите 25, 50 или 100 примеров. Выбор сохраняется для следующих тренировок. Рекорды учитываются отдельно для каждого уровня и количества примеров. В зачёт идёт только первая тренировка дня без ошибок. Секундомер работает при решении и исправлениях. Пауза и сверка в итоговое время не входят.
+Ежедневное задание содержит 100 примеров. В свободном режиме выберите 25, 50 или 100 примеров. Выбор сохраняется для следующих тренировок. Рекорды учитываются отдельно для каждого уровня и количества примеров. Для рекорда нужна безошибочная попытка в соответствующем режиме. Секундомер работает при решении и исправлениях. Пауза и сверка в итоговое время не входят.
 
 **Бумажная тетрадь.** Записывайте ответы на бумаге по номерам. Прокрутите список или таблицу до кнопки «Готово». В режиме «По одному» нажимайте «Далее». При сверке отметьте ошибки касанием. Повторное касание снимает отметку. Подтвердите проверку и решите отмеченные примеры заново. Пауза сохраняет позицию прокрутки и отметки.
 
-Choose 25, 50 or 100 problems in Settings. The selection applies to future sessions. Records are separate for each level and length. Only a flawless first session of the day qualifies. The timer includes retries and excludes pauses and review.
+Daily arithmetic has 100 problems. In free practice choose 25, 50 or 100 problems in Settings. The selection applies to future sessions. Records are separate for each level and length. Only flawless attempts qualify in their respective mode. The timer includes retries and excludes pauses and review.
 
 **Paper notebook.** Write numbered answers on paper. Scroll to «Готово» below the list or table. In single mode use «Далее». Tap mistakes during review, tap again to undo, then confirm and retry marked problems. Pausing retains the scroll position and marks.
 
-На паузе нажмите «Прервать», затем «Сбросить попытку». Откроются настройки новой тренировки. Отмена сохраняет прогресс. Отсчёт при старте и продолжении занимает 1,5 секунды. Ошибки считаются отдельно и не увеличивают время.
+На паузе нажмите «Сбросить попытку», затем подтвердите действие. Откроются настройки новой тренировки. Отмена сохраняет прогресс. Отсчёт при старте и продолжении занимает 1,5 секунды. Ошибки считаются отдельно и не увеличивают время.
 
-On pause, choose “Прервать” and confirm to discard the current attempt and open settings. Cancel to keep progress. The countdown takes 1.5 seconds. Errors are counted separately and never add time.
+On pause, choose “Сбросить попытку” and confirm to discard the current attempt and open settings. Cancel to keep progress. The countdown takes 1.5 seconds. Errors are counted separately and never add time.
 
-На главном экране нажмите «Начать» или выберите один из пяти уровней через «Настроить». Приложение работает без сети и регистрации. В «Настроить» выберите цифровую клавиатуру, «Выбор из трёх» или «Рукописный ввод», затем нажмите на уровень. Во втором режиме касание сразу отправляет ответ. Два разных числа подбираются рядом с ответом в пределах диапазона уровня. Пауза сохраняет порядок кнопок. При исправлении варианты перемешиваются заново. Изменения уровня и способа ответа применяются со следующей тренировки. Вид задания можно изменить на паузе. Повтор после сегодняшней основной тренировки считается свободной тренировкой.
+Откройте настройки упражнения через строку программы или шестерёнку свободного каталога. Выберите способ ввода, вид и уровень, затем нажмите «Сохранить». В режиме «Выбор из трёх» касание сразу отправляет ответ. Два разных числа подбираются рядом с ответом в пределах диапазона уровня. Пауза сохраняет порядок кнопок. При исправлении варианты перемешиваются заново. Изменения уровня и способа ответа применяются со следующей тренировки. Для повтора используйте свободную тренировку.
 
 ## Почерк · автопроверка / Automatic ink checking
 
-В «Настроить» выберите «Почерк · автопроверка» и загрузите модель ML Kit EN_US при первом использовании. Для работы без загрузки есть «Рукописный ввод» с ручной проверкой. Выбор действует с новой тренировки. Нажмите «Далее», чтобы отправить штрихи на фоновую проверку на устройстве. После прохода проверьте несовпадения, включая записи без результата. Нажмите на верно написанные ответы, чтобы снять ошибочные отметки. Только оставшиеся отметки влияют на точность, рекорд и повторы. Полностью совпавший проход завершается автоматически.
+В настройках упражнения выберите «Почерк · автопроверка» и загрузите модель ML Kit EN_US при первом использовании. Для работы без загрузки есть «Рукописный ввод» с ручной проверкой. Выбор действует с новой тренировки. Нажмите «Далее», чтобы отправить штрихи на фоновую проверку на устройстве. После прохода проверьте несовпадения, включая записи без результата. Нажмите на верно написанные ответы, чтобы снять ошибочные отметки. Только оставшиеся отметки влияют на точность, рекорд и повторы. Полностью совпавший проход завершается автоматически.
 
 Select Почерк · автопроверка, download the model once, then use it offline. Each Next submits one drawing for on-device recognition. Only flagged answers need review. Tap correct drawings to dismiss false flags before confirming. The timer pauses during review. Drafts retain pending drawings for replay. Completion removes the draft. For local builds run `python3 tool/install_ink.py` after generating the Android host and before building.
 
@@ -42,7 +48,7 @@ After Next, completed rows and cells show the actual handwritten strokes beside 
 
 ## Рукописный ввод
 
-В «Настроить» выберите «Рукописный ввод», вид задания и уровень. Напишите ответ пальцем или стилусом. «Очистить» стирает только текущий ввод. «Далее» фиксирует непустую запись. Сохраняются штрихи, распознавания нет.
+В настройках упражнения выберите «Рукописный ввод», вид задания и уровень. Напишите ответ пальцем или стилусом. «Очистить» стирает только текущий ввод. «Далее» фиксирует непустую запись. Сохраняются штрихи, распознавания нет.
 
 После последнего примера сравните записи с правильными ответами. Касание отмечает ошибку, повторное касание снимает её. Листайте по пять записей. На последней странице нажмите «Подтвердить проверку». Только отмеченные номера попадут в таблицу исправлений. Повторяйте до проверки без отметок. При исправлениях отсчёт возобновляется. При завершении черновик с записями заменяется итогом в одной транзакции SQLite.
 
@@ -50,7 +56,7 @@ After Next, completed rows and cells show the actual handwritten strokes beside 
 
 ## Handwriting on Android
 
-In settings (Настроить), choose Рукописный ввод, a layout and a level. Write with a finger or stylus. Очистить clears the current input. Далее saves the strokes and moves on. No handwriting recognition is used. All five levels support single, list and table layouts.
+In exercise settings, choose Рукописный ввод, a layout and a level. Write with a finger or stylus. Очистить clears the current input. Далее saves the strokes and moves on. No handwriting recognition is used. All five levels support single, list and table layouts.
 
 After the last item, tap incorrect entries to mark them and tap again to undo. Confirm on the last page. Rewrite only marked items in the correction table and check them again. Timing resumes during corrections. The local SQLite draft retains strokes and pending marks across pauses. Completion replaces the draft with one summary, without individual answers or drawings.
 
@@ -64,7 +70,7 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 ## Таблица
 
-Откройте «Настроить» → «Таблицей» и выберите уровень. Задания идут вниз по левому столбцу, затем вниз по правому. Новая страница открывается автоматически. Количество строк зависит от высоты экрана и сложности. На уровнях 3–5 текущее выражение дополнительно показано крупно над кнопками. Ввод доступен только в выделенной ячейке. Нажатие на другую ячейку не меняет номер.
+Откройте настройки упражнения → «Таблицей» и выберите уровень. Задания идут вниз по левому столбцу, затем вниз по правому. Новая страница открывается автоматически. Количество строк зависит от высоты экрана и сложности. На уровнях 3–5 текущее выражение дополнительно показано крупно над кнопками. Ввод доступен только в выделенной ячейке. Нажатие на другую ячейку не меняет номер.
 
 При исправлении в таблицу попадают только ошибочные примеры. Номера исходные. В пределах прохода ячейки остаются на своих местах. Каждая новая ошибка переносит пример на следующий проход.
 
@@ -97,9 +103,9 @@ Use Flutter 3.35.7 and JDK 17. Run flutter pub get, flutter analyze and flutter 
 
 Используется Flutter 3.35.7 и JDK 17. Запустите flutter pub get, flutter analyze и flutter test. Для локальной сборки создайте Android-оболочку командой flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub platform_host и скопируйте platform_host/android в корень. Затем выполните `python3 tool/install_ink.py` и `flutter build apk --release`.
 
-GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.11 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
+GitHub Actions собирает APK после проверок. В успешном запуске Android откройте Artifacts → brain-training-android. При первом успешном запуске в main или по тегу версии v0.1.0-alpha.20 создаётся предварительный выпуск с APK. Сборка использует временную тестовую подпись шаблона Flutter. Установка поверх сборки с другой подписью невозможна. Удаление приложения стирает локальные данные.
 
-Для установки рядом с предыдущими версиями у alpha.11 отдельный идентификатор dev.tunyaa.digits.brain_training. В каждой версии своя история.
+Для установки рядом с предыдущими версиями у alpha.20 отдельный идентификатор dev.tunyaa.shell.brain_training. В каждой версии своя история.
 
 ## Проверка на телефоне
 

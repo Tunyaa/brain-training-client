@@ -270,6 +270,7 @@ class Home extends StatelessWidget {
 class Settings extends StatelessWidget {
   final int count;
   final ValueChanged<int> changeCount;
+  final bool fixed;
   const Settings(
     this.count,
     this.changeCount,
@@ -281,6 +282,7 @@ class Settings extends StatelessWidget {
     this.paused,
     this.select,
     this.back, {
+    this.fixed = false,
     super.key,
   });
   final AnswerMode mode;
@@ -361,16 +363,18 @@ class Settings extends StatelessWidget {
         ],
       ),
       gap,
-      Text('Количество примеров', style: type(18)),
-      small,
-      SegmentedButton<int>(
-        segments: [
-          for (final n in const [25, 50, 100])
-            ButtonSegment(value: n, label: Text('$n')),
-        ],
-        selected: {count},
-        onSelectionChanged: (v) => changeCount(v.single),
-      ),
+      if (!fixed) ...[
+        Text('Количество примеров', style: type(18)),
+        small,
+        SegmentedButton<int>(
+          segments: [
+            for (final n in const [25, 50, 100])
+              ButtonSegment(value: n, label: Text('$n')),
+          ],
+          selected: {count},
+          onSelectionChanged: (v) => changeCount(v.single),
+        ),
+      ],
       gap,
       Text('Сложность', style: type(18)),
       for (final l in Level.values) ...[

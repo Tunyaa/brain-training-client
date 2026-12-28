@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'hundred/attempt.dart';
+import 'main.dart' show Training;
+import 'program.dart';
+import 'search_page.dart';
+import 'session.dart';
+import 'storage.dart';
+import 'views.dart';
+
+class Exercise {
+  const Exercise(
+    this.title,
+    this.group,
+    this.icon,
+    this.subtitle,
+    this.history,
+    this.play,
+    this.settings, {
+    this.levelOffset = 0,
+  });
+  final String title, group;
+  final IconData icon;
+  final int levelOffset;
+  final String Function(LocalData, bool) subtitle;
+  final List<Json> Function(LocalData) history;
+  final Widget Function(LocalData, Session) play;
+  final Widget Function(LocalData, bool) settings;
+}
+
+final exercises = <String, Exercise>{
+  arithmetic: Exercise(
+    '100 примеров',
+    'Арифметика',
+    Icons.calculate_outlined,
+    (d, free) {
+      final a = d.draft;
+      final n = a?.tasks.length ?? (free ? d.count : 100);
+      final progress = a == null || a.onPaper
+          ? ''
+          : ' · ${a.submitted.clamp(0, n)}/$n';
+      return '${free ? "$n примеров · " : ""}Уровень ${(a?.level ?? d.level).index + 1}$progress';
+    },
+    (d) => d.history,
+    (d, s) => Training(
+      d,
+      d.level,
+      d.draft,
+      d.history,
+      count: s.free ? d.count : 100,
+      mode: d.mode,
+      display: d.display,
+      session: s,
+    ),
+    (d, free) => ArithmeticSettings(d, free),
+    levelOffset: 1,
+  ),
+  digits: Exercise(
+    'Поиск цифр',
+    'Внимание',
+    Icons.grid_view_rounded,
+    (d, _) => 'Уровень ${d.search.draft?.level ?? d.search.level}',
+    (d) => d.search.history,
+    (d, s) => SearchPage(d.search, session: s),
+    (d, _) => Scaffold(
+      appBar: AppBar(title: const Text('Поиск цифр')),
+      body: Builder(
+        builder: (context) => ListView(
+          children: [
+            for (var i = 1; i <= 3; i++)
+              ListTile(
+                title: Text('Уровень $i'),
+                subtitle: Text(['5 × 6', '7 × 9', '8 × 12'][i - 1]),
+                trailing: i == d.search.level ? const Icon(Icons.check) : null,
+                onTap: () async {
+                  d.search.level = i;
+                  await d.search.save();
+                  if (context.mounted) Navigator.pop(context);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  ),
+};
+final catalog = Catalog(exercises.map((id, e) => MapEntry(id, e.group)));
+String label(String rule) =>
+    exercises[rule]?.title ??
+    (rule == '?' ? 'Случайное упражнение' : 'Случайное · ${rule.substring(1)}');
+
+class ArithmeticSettings extends StatefulWidget {
+  const ArithmeticSettings(this.data, this.free, {super.key});
+  final LocalData data;
+  final bool free;
+  @override
+  State<ArithmeticSettings> createState() => _ArithmeticSettingsState();
+}
+
+class _ArithmeticSettingsState extends State<ArithmeticSettings> {
+  LocalData get d => widget.data;
+  late var count = widget.free ? d.count : 100;
+  late var level = d.level;
+  late var mode = d.mode;
+  late var display = d.display;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: Settings(
+              count,
+              (v) => setState(() => count = v),
+              level,
+              mode,
+              display,
+              (v) => setState(() => display = v),
+              (v) => setState(() => mode = v),
+              d.draft != null,
+              (v) => setState(() => level = v),
+              () => Navigator.pop(context),
+              fixed: !widget.free,
+            ),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await d.save(
+                level,
+                d.draft,
+                count: count,
+                mode: mode,
+                display: display,
+              );
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('Сохранить'),
+          ),
+          small,
+        ],
+      ),
+    ),
+  );
+}

@@ -1,3 +1,5 @@
+import 'shell.dart';
+import 'session.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,17 +20,7 @@ Future<void> main() async {
 Future<void> launch() async {
   try {
     final data = await LocalData.open();
-    runApp(
-      Training(
-        data,
-        data.level,
-        data.draft,
-        data.history,
-        count: data.count,
-        mode: data.mode,
-        display: data.display,
-      ),
-    );
+    runApp(await Shell.open(data));
   } catch (_) {
     runApp(
       MaterialApp(
@@ -56,10 +48,12 @@ class Training extends StatefulWidget {
     super.key,
     this.count = 100,
     this.stopwatch,
+    this.session,
     this.mode = AnswerMode.keyboard,
     this.display = DisplayMode.single,
   });
   final int count;
+  final Session? session;
   final Stopwatch? stopwatch;
   final AnswerMode mode;
   final DisplayMode display;
@@ -90,6 +84,10 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   late final watch = widget.stopwatch ?? Stopwatch();
   late int count = widget.count;
   int base = 0;
+  Session? get session => widget.session;
+  bool autoResume = false;
+  bool launching = true;
+  late VoidCallback restart;
   bool get busy => screen == Screen.play || screen == Screen.countdown;
 
   @override
@@ -98,6 +96,13 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(keyboard);
     expire();
+    if (session != null)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          launching = false;
+          restart();
+        }
+      });
   }
 
   @override
@@ -110,7 +115,9 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   }
 
   void expire() {
-    if (attempt != null && !attempt!.resumable(DateTime.now())) {
+    if (session == null &&
+        attempt != null &&
+        !attempt!.resumable(DateTime.now())) {
       attempt = null;
       save();
     }
@@ -127,7 +134,10 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         mode: mode,
         display: display,
       );
-      if (identical(snapshot, pending)) pending = null;
+      if (identical(snapshot, pending)) {
+        pending = null;
+        if (mounted && snapshot != null) session?.finish(snapshot);
+      }
       if (mounted && failed) setState(() => failed = false);
     } catch (_) {
       if (mounted) setState(() => failed = true);
@@ -136,7 +146,15 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && busy) pause();
+    if (state != AppLifecycleState.resumed && busy) {
+      autoResume = session != null;
+      pause();
+    }
+    if (state == AppLifecycleState.resumed && autoResume) {
+      autoResume = false;
+      restart();
+      return;
+    }
     if (state == AppLifecycleState.resumed && !busy) setState(expire);
   }
 
@@ -167,14 +185,16 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
 
   void start(BuildContext inner, Size available) {
     if (busy || pending != null) return;
-    if (attempt != null && !attempt!.resumable(DateTime.now())) {
+    if (session == null &&
+        attempt != null &&
+        !attempt!.resumable(DateTime.now())) {
       setState(expire);
       return;
     }
     attempt ??= Attempt(
       level,
       DateTime.now(),
-      completedToday,
+      session?.free ?? completedToday,
       generate(level, count: count),
       mode: mode,
     );
@@ -198,6 +218,7 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
       }
       tick.cancel();
       setState(() => screen = Screen.play);
+      session?.reveal();
       final active = attempt!;
       if (active.automatic) {
         for (var i = 0; i < active.passPosition; i++) {
@@ -317,6 +338,8 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
         DateTime.now(),
         recordFor(history, a.level, a.tasks.length),
       );
+      if (session?.date != null) result!['practice'] = false;
+      if (session?.date != null) result!['program'] = session!.date;
       history.insert(0, result!);
       pending = result;
       attempt = null;
@@ -327,7 +350,27 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
     save();
   }
 
+  Future<void> leave({bool discard = false}) async {
+    if (pending != null || launching) return;
+    if (discard || session!.free) {
+      if (!await confirmExit(context, free: session!.free) || !mounted) return;
+      attempt = null;
+    }
+    await save();
+    if (mounted && !failed) {
+      if (discard) {
+        session!.discard();
+      } else {
+        session!.leave();
+      }
+    }
+  }
+
   void back() {
+    if (session != null && !busy) {
+      leave();
+      return;
+    }
     if (busy) {
       pause();
     } else {
@@ -426,49 +469,63 @@ class _TrainingState extends State<Training> with WidgetsBindingObserver {
   };
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'MindKata',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
-      scaffoldBackgroundColor: paper,
-    ),
-    home: PopScope(
-      canPop: screen == Screen.home,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) back();
-      },
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (failed)
-                TextButton(
-                  onPressed: save,
-                  child: const Text('Не удалось сохранить. Повторить'),
-                ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1280),
-                    child: LayoutBuilder(
-                      builder: (inner, box) {
-                        final view = page(inner, box);
-                        if (screen == Screen.play && attempt!.onPaper)
-                          return view;
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: view,
-                          ),
+  Widget build(BuildContext context) => session != null
+      ? content()
+      : MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'MindKata',
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
+            scaffoldBackgroundColor: paper,
+          ),
+          home: content(),
+        );
+  Widget content() => PopScope(
+    canPop: session == null && screen == Screen.home,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) back();
+    },
+    child: Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (failed)
+              TextButton(
+                onPressed: save,
+                child: const Text('Не удалось сохранить. Повторить'),
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: LayoutBuilder(
+                    builder: (inner, box) {
+                      restart = () => start(inner, box.biggest);
+                      if (session != null && !busy) {
+                        if (launching || screen == Screen.result)
+                          return const SizedBox.shrink();
+                        return pausedSession(
+                          session!,
+                          restart,
+                          leave,
+                          () => leave(discard: true),
                         );
-                      },
-                    ),
+                      }
+                      final view = page(inner, box);
+                      if (screen == Screen.play && attempt!.onPaper)
+                        return view;
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: view,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),

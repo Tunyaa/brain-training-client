@@ -76,6 +76,7 @@ class SearchAttempt {
 class SearchData {
   SearchData(this.db);
   final Database db;
+  bool temporaryDrafts = false;
   int level = 1;
   SearchAttempt? draft;
   final history = <Json>[];
@@ -101,7 +102,10 @@ class SearchData {
   }
 
   Future<void> save([Json? result]) {
-    final state = jsonEncode({'level': level, 'draft': draft?.snapshot});
+    final state = jsonEncode({
+      'level': level,
+      'draft': temporaryDrafts ? null : draft?.snapshot,
+    });
     return db.transaction((tx) async {
       await tx.insert('digit_search', {
         'id': 'settings',
