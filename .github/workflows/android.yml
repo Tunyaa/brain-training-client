@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main]
+    branches: [main, feature/percentages]
     tags: ['v*-alpha.*']
   pull_request:
   workflow_dispatch:
@@ -25,15 +25,19 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test --reporter expanded
+      - name: Test signed decimal stroke segmentation
+        run: |
+          javac -d "$RUNNER_TEMP" tool/Reader.java tool/DecimalCheck.java
+          java -cp "$RUNNER_TEMP" dev.tunyaa.inkcheck.brain_training.DecimalCheck
       - name: Generate Android host
         run: |
           flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
           java -Djava.awt.headless=true tool/LauncherIcons.java android/app/src/main/res
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 30"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.fractions30.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.fractions30.brain_training"' android/app/build.gradle.kts
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 31"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.percentages31.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.percentages31.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - name: Verify APK before upload
@@ -48,7 +52,7 @@ jobs:
           [[ -n "$package" && "$version" == *+* ]]
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='$package' versionCode='${version#*+}' versionName='${version%+*}'" "$RUNNER_TEMP/badging.txt"
-          grep -F "application-label:'MindKata · 30'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'MindKata · 31'" "$RUNNER_TEMP/badging.txt"
           "$tools/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -F 'drawable/mindkata_d4' "$RUNNER_TEMP/resources.txt"
           grep '^launchable-activity:' "$RUNNER_TEMP/badging.txt"
@@ -62,7 +66,7 @@ jobs:
             brain-training.apk.sha256
           if-no-files-found: error
   preview:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/percentages' || startsWith(github.ref, 'refs/tags/v'))
     needs: android
     runs-on: ubuntu-latest
     permissions:
@@ -80,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/* ]]; then
             tag="v$(awk '/^version:/ {split($2,v,"[+]"); print v[1]}' pubspec.yaml)"
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]] || exit 0
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -89,5 +93,5 @@ jobs:
             fi
           fi
           gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "MindKata · Дроби · $tag" \
-            --notes "Дроби 1.54. Новые условия сложения и вычитания, только < и >, обязательное сокращение без штрафа, смешанные числа при сверке. Отдельная установка, сохраните alpha.29 с её данными. Separate preview with updated fraction rules. Keep alpha.29 for its history and settings."
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · Проценты · $tag" \
+            --notes "Проценты 1.62. Пять упражнений, 3 уровня, ежедневные и свободные тренировки. Отдельная установка с временной подписью. Сохраните alpha.30 с её данными. Five percentage exercises. Separate preview, no automatic transfer from previous builds."

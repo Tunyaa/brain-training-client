@@ -1,14 +1,21 @@
 import 'dart:math';
 import '../hundred/attempt.dart';
 
-enum Kind {
+abstract interface class ExerciseKind {
+  String get title;
+  String get id;
+}
+
+enum Kind implements ExerciseKind {
   reduce('Сокращение дробей'),
   add('Сложение и вычитание дробей'),
   product('Умножение и деление дробей'),
   compare('Сравнение дробей');
 
   const Kind(this.title);
+  @override
   final String title;
+  @override
   String get id => 'fraction-$name';
 }
 
@@ -33,6 +40,7 @@ enum Verdict {
   reduce('Сократите дробь'),
   integer('Запишите ответ целым числом'),
   unknown('Не удалось прочитать'),
+  precision('Слишком много знаков после запятой'),
   incomplete('Допишите ответ'),
   mixed('Дробная часть должна быть правильной');
 

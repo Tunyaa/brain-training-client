@@ -15,7 +15,7 @@ bool practice(Json r) => r['practice'] ?? r['free'] ?? false;
 String resultDay(Json r) => r['program'] ?? r['start'].substring(0, 10);
 
 void clearExpired(LocalData data, DateTime now) {
-  for (final d in data.fractions.values) {
+  for (final d in [...data.fractions.values, ...data.percentages.values]) {
     if (d.draft?.date != day(now)) d.draft = null;
   }
   if (data.kg.draft?.resumable(now) == false) data.kg.draft = null;
@@ -629,7 +629,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       final name =
           '${r["count"] == null
               ? e.title
-              : id == price || id.startsWith('fraction-')
+              : id == price || id.startsWith('fraction-') || id.startsWith('percent-')
               ? "${e.title} · ${r["count"]} заданий"
               : id == 'best-buy'
               ? "${e.title} · ${r["count"]} сравнений"

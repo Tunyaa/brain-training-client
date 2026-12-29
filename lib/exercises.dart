@@ -1,3 +1,4 @@
+import 'percentages.dart';
 import 'fractions/math.dart';
 import 'fractions/page.dart';
 import 'buy_page.dart';
@@ -130,6 +131,21 @@ final exercises = <String, Exercise>{
       ),
     ),
   ),
+  for (final k in Percent.values)
+    k.id: Exercise(
+      k.title,
+      'Проценты',
+      Icons.percent_rounded,
+      (data, free) {
+        final d = data.percentages[k]!;
+        final a = free ? null : d.draft;
+        final n = free ? d.count : d.dailyCount;
+        return 'Уровень ${a?.level ?? d.level} · $n примеров${a == null ? "" : " · ${a.round == 0 ? a.pos : n - a.ids.length}/$n"}';
+      },
+      (d) => d.percentages[k]!.history,
+      (d, s) => FractionPage(d.percentages[k]!, s),
+      (d, free) => FractionSettings(d.percentages[k]!, free),
+    ),
   for (final k in Kind.values)
     k.id: Exercise(
       k.title,

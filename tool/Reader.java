@@ -21,6 +21,55 @@ final class Reader {
 
     interface Digits { String read(List<Stroke> strokes) throws Exception; }
 
+    // Separate detached signs and baseline punctuation before digit recognition.
+    // The target value and the exercise level are intentionally unavailable.
+    static String decimal(List<Stroke> ink, Digits digits) {
+        if (ink.isEmpty()) return "?";
+        List<Stroke> lines = new ArrayList<>(ink);
+        lines.sort(Comparator.comparingDouble(Stroke::x));
+        float height = 0, bottom = 0;
+        for (Stroke line : lines) {
+            if (line.height() > height) {
+                height = line.height();
+                bottom = line.bottom;
+            }
+        }
+        if (height <= 0) return "?";
+        String sign = "";
+        for (int i = 0; i < Math.min(2, lines.size()); i++) {
+            Stroke bar = lines.get(i);
+            if (bar.width() < height*.18f || bar.height() > bar.width()*.32f
+                    || bottom-bar.y() < height*.18f || bottom-bar.y() > height*.85f) continue;
+            Stroke vertical = null;
+            boolean leading = true;
+            for (Stroke line : lines) {
+                if (line == bar || line.left > bar.right) continue;
+                if (vertical == null && line.x() > bar.left && line.x() < bar.right
+                        && line.top < bar.y() && line.bottom > bar.y()
+                        && line.width() < bar.width()*.45f) vertical = line;
+                else leading = false;
+            }
+            if (!leading) continue;
+            sign = vertical == null ? "-" : "+";
+            lines.remove(bar);
+            if (vertical != null) lines.remove(vertical);
+            break;
+        }
+        try {
+            for (int i = 1; i < lines.size()-1; i++) {
+                Stroke dot = lines.get(i);
+                if (dot.width() > height*.24f || dot.height() > height*.34f
+                        || dot.y() < bottom-height*.23f) continue;
+                if (dot.x() <= lines.get(i-1).right || dot.x() >= lines.get(i+1).left) continue;
+                return sign + digits.read(lines.subList(0,i)) + ","
+                    + digits.read(lines.subList(i+1,lines.size()));
+            }
+            return lines.isEmpty() ? "?" : sign + digits.read(lines);
+        } catch (Exception unreadable) {
+            return "?";
+        }
+    }
+
     // Prefer a long detached bar with ink on both sides over a digit crossbar.
     static final class Layout {
         final List<Stroke> whole, upper, lower;
