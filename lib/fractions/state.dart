@@ -108,8 +108,7 @@ class Run {
       auto &&
       ids.any((i) => tasks[i]['ink'] != null && tasks[i]['read'] == null);
   int get id => ids[pos];
-  Verdict verdict(int i, String raw) =>
-      check(tasks[i]['answer'], raw, kind == Kind.reduce);
+  Verdict verdict(int i, String raw) => check(tasks[i]['answer'], raw);
   Verdict submit(String input) {
     final t = tasks[id];
     var v = Verdict.correct;
@@ -129,6 +128,7 @@ class Run {
 
   void recognize(int i, String text) {
     if (tasks[i]['read'] != null) return;
+    text = normalizeReading(text);
     final v = verdict(i, text);
     tasks[i].addAll({
       'read': text,
@@ -219,5 +219,17 @@ class Run {
       raw = j['raw'],
       ink = drawing(j['ink']),
       review = j['review'],
-      offset = (j['offset'] as num).toDouble();
+      offset = (j['offset'] as num).toDouble() {
+    // Replace only unanswered legacy equality prompts. Keep completed positions and scores.
+    if (kind == Kind.compare) {
+      final pending = ids
+          .skip(pos)
+          .where((i) => tasks[i]['answer'] == '=')
+          .toList();
+      final replacements = generate(kind, level, pending.length, Random());
+      for (int j = 0; j < pending.length; j++) {
+        tasks[pending[j]] = replacements[j];
+      }
+    }
+  }
 }

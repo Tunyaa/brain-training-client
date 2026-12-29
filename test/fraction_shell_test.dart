@@ -72,4 +72,59 @@ void main() {
     expect(f.draft, isNull);
     await t.pumpWidget(const SizedBox());
   });
+  testWidgets(
+    'Recognized 8 2/5 completes 14/15 divided by 1/9 without review',
+    (t) async {
+      final s = fixture([Kind.product.id]);
+      final f = s.daily.fractions[Kind.product]!
+        ..level = 2
+        ..mode = AnswerMode.recognition;
+      int calls = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(InkReader.channel, (call) async {
+        expect(call.method, 'fraction');
+        final i = calls++;
+        return i == 0 ? '8 2/5' : f.draft!.tasks[i]['answer'];
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(InkReader.channel, null),
+      );
+      await t.pumpWidget(s);
+      await tap(t, dailyTitle);
+      await tap(t, 'Начать');
+      final r = f.draft!;
+      r.tasks.first.addAll({
+        'left': '14/15',
+        'op': '÷',
+        'right': '1/9',
+        'answer': compute(
+          const Ratio(14, 15),
+          '÷',
+          const Ratio(1, 9),
+        ).toString(),
+      });
+      expect(r.tasks.first['answer'], '42/5');
+      await t.pump(const Duration(milliseconds: 1500));
+      for (int i = 0; i < 15; i++) {
+        await t.drag(
+          find.byKey(const ValueKey('writing-pad')),
+          const Offset(15, 30),
+        );
+        await t.pump();
+        await t.tap(find.text('Далее'));
+        await t.pump();
+        await t.pump();
+        if (i == 0) {
+          expect(r.tasks[0]['read'], '8 2/5');
+          expect(r.tasks[0]['error'], false);
+        }
+      }
+      expect(calls, 15);
+      expect(f.history.single['errors'], 0);
+      expect(f.history.single['accuracy'], 100);
+      expect(f.draft, isNull);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
 }

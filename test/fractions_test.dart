@@ -23,13 +23,18 @@ void main() {
         reduction.where((p) => p.$1.simple.d == 1).length,
         [31, 208, 851][i],
       );
+      expect(candidates(Kind.compare, level, '='), isEmpty);
+      for (final (a, b) in candidates(Kind.add, level, '+')) {
+        expect(a.n, isNot(b!.n));
+        expect(a.d, isNot(b.d));
+      }
       for (final (kind, op, counts) in [
-        (Kind.add, '+', [82, 80, 2030]),
-        (Kind.add, '−', [51, 80, 2030]),
+        (Kind.add, '+', [350, 64, 1829]),
+        (Kind.add, '−', [350, 64, 1829]),
         (Kind.product, '×', [387, 1816, 12689]),
         (Kind.product, '÷', [919, 4668, 35222]),
         (Kind.compare, '<', [968, 325, 37945]),
-        (Kind.compare, '=', [89, 78, 246]),
+
         (Kind.compare, '>', [968, 325, 37945]),
       ]) {
         expect(candidates(kind, level, op).length, counts[i], reason: op);
@@ -51,13 +56,11 @@ void main() {
           final choices = List<String>.from(t['choices']);
           expect(choices.toSet(), hasLength(3));
           expect(
-            choices.where(
-              (c) => check(t['answer'], c, false) == Verdict.correct,
-            ),
+            choices.where((c) => check(t['answer'], c) == Verdict.correct),
             hasLength(1),
           );
           for (final c in choices) {
-            expect(check(c, c, true), Verdict.correct);
+            expect(check(c, c), Verdict.correct);
           }
         }
       }
@@ -82,32 +85,32 @@ void main() {
     expect(r.submit('2/3'), Verdict.correct);
     expect(r.pos, 1);
     expect(r.errors, 0);
-    expect(check('3', '3/1', true), Verdict.integer);
-    expect(check('3', '4/1', true), Verdict.wrong);
-    expect(check('7/4', '1 3/4', true), Verdict.correct);
-    expect(check('2/3', '6/9', false), Verdict.correct);
-    expect(check('3', '1 2/0', true), Verdict.zero);
-    expect(check('5', '5/', true), Verdict.missing);
-    expect(check('5', '5', true), Verdict.correct);
+    expect(check('3', '3/1'), Verdict.integer);
+    expect(check('3', '4/1'), Verdict.wrong);
+    expect(check('7/4', '1 3/4'), Verdict.correct);
+    expect(check('2/3', '6/9'), Verdict.reduce);
+    expect(check('3', '1 2/0'), Verdict.zero);
+    expect(check('5', '5/'), Verdict.missing);
+    expect(check('5', '5'), Verdict.correct);
     expect(
-      check('7/4', '175000000000000000000/100000000000000000000', false),
-      Verdict.correct,
+      check('7/4', '175000000000000000000/100000000000000000000'),
+      Verdict.reduce,
     );
   });
   test('Repeated identical comparisons preserve position and order', () {
     final r = run(AnswerMode.keyboard, kind: Kind.compare);
     for (final t in r.tasks) {
-      t['answer'] = '=';
+      t['answer'] = '<';
     }
     r.submit('>');
-    r.submit('<');
+    r.submit('>');
     r.settle();
     expect(r.ids, [0, 1]);
     r.submit('>');
-    r.submit('=');
+    r.submit('<');
     r.settle();
     expect(r.ids, [0]);
-    r.submit('=');
+    r.submit('<');
     r.settle();
     expect(r.ids, isEmpty);
     expect(r.errors, 3);
@@ -266,10 +269,88 @@ void main() {
         await t.pump(const Duration(milliseconds: 1500));
         if (k == Kind.compare) {
           expect(find.text('<'), findsOneWidget);
+          expect(find.text('>'), findsOneWidget);
+          expect(find.text('='), findsNothing);
           expect(find.text('Цел.'), findsNothing);
         }
         expect(t.takeException(), isNull);
       }
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('Full reduction and equivalence in every arithmetic mode', () {
+    expect(
+      compute(const Ratio(2, 3), '+', const Ratio(3, 4)).toString(),
+      '17/12',
+    );
+    expect(
+      compute(const Ratio(3, 4), '×', const Ratio(1, 3)).toString(),
+      '1/4',
+    );
+    expect(mixedForm('17/12'), '1 5/12');
+    expect(mixedForm('42/5'), '8 2/5');
+    expect(check('17/12', '1 5/12'), Verdict.correct);
+    for (final kind in [Kind.reduce, Kind.add, Kind.product]) {
+      final r = run(AnswerMode.keyboard, n: 1, kind: kind);
+      r.tasks[0]['answer'] = '3/4';
+      expect(r.submit('6/8'), Verdict.reduce);
+      expect(r.pos, 0);
+      expect(r.submit('3/4'), Verdict.correct);
+      r.settle();
+      expect(r.ids, isEmpty);
+      expect(r.errors, 0);
+      final a = run(AnswerMode.recognition, n: 1, kind: kind);
+      a.tasks[0]['answer'] = '42/5';
+      for (final input in ['8 3/5', '8 4/10', '8\u202f2 / 5']) {
+        a.submit('');
+        a.recognize(0, input);
+        a.settle();
+        if (a.review) a.settle(confirmed: true);
+        expect(a.errors, 1);
+      }
+      expect(a.ids, isEmpty);
+      expect(a.result['accuracy'], 0);
+    }
+  });
+  test('Restore does not strand a pending equality task', () {
+    final s = run(AnswerMode.keyboard, kind: Kind.compare);
+    s.tasks[0]['answer'] = '<';
+    s.submit('<');
+    s.tasks[1]['answer'] = '=';
+    final r = Run.restore(Kind.compare, jsonDecode(jsonEncode(s.json)));
+    expect(r.pos, 1);
+    expect(r.tasks.first['read'], '<');
+    expect(r.tasks[1]['answer'], anyOf('<', '>'));
+  });
+  testWidgets('8 2/5 via touch and space, then 42/5', (t) async {
+    final data = FractionData(Memory(), Kind.product)..level = 2;
+    final r = data.begin('today');
+    for (final task in r.tasks) {
+      task['answer'] = '42/5';
+    }
+    await t.pumpWidget(
+      MaterialApp(
+        home: FractionPage(data, Session('today', () {}, (_) {}, () {}, () {})),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 1500));
+    for (final entry in ['8 2/5', '8 2/5', '42/5']) {
+      for (final c in entry.split('')) {
+        if (c == ' ' && r.pos == 1) {
+          await t.sendKeyEvent(LogicalKeyboardKey.space, character: ' ');
+        } else {
+          await t.tap(find.text(c == ' ' ? 'Цел.' : c).last);
+        }
+        await t.pump();
+      }
+      expect(r.raw, entry);
+      await t.tap(find.text('✓'));
+      await t.pump();
+    }
+    expect(r.pos, 3);
+    for (final task in r.tasks.take(3)) {
+      expect(task['error'], false);
     }
     await t.pumpWidget(const SizedBox());
   });

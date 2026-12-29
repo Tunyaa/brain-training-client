@@ -104,15 +104,15 @@ class _Settings extends State<FractionSettings> {
                 (v) => d.mode = v,
               )
             else
-              const Text('Выберите один из трёх знаков   <   =   >'),
+              const Text('Выберите знак   <   или   >'),
             if (d.mode == AnswerMode.keyboard && d.kind != Kind.compare)
               const Text(
-                '«Цел.» или пробел отделяет целую часть. Нажмите / для перехода к знаменателю. Подтвердите ответ клавишей Enter или ✓.',
+                '«Цел.» или пробел отделяет целую часть. Нажмите / для перехода к знаменателю. Сократите дробь до конца и подтвердите ответ клавишей Enter или ✓.',
               ),
             if (d.mode == AnswerMode.recognition ||
                 d.mode == AnswerMode.handwriting)
               const Text(
-                'Пишите число целиком. Проведите дробную черту отдельным штрихом. Оставляйте небольшой зазор между цифрами.',
+                'Пишите число целиком. Сокращайте дробь до конца. Проведите дробную черту отдельным штрихом. Оставляйте небольшой зазор между цифрами.',
               ),
             gap,
             button('Готово', () => Navigator.pop(context)),
@@ -385,15 +385,6 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
     }
     hint = '';
     feedback = v == Verdict.wrong ? 'Ошибка · № ${i + 1}' : '';
-    if (v == Verdict.correct &&
-        r.kind != Kind.reduce &&
-        r.kind != Kind.compare &&
-        !r.written &&
-        r.mode == AnswerMode.keyboard) {
-      final form = check(r.tasks[i]['answer'], answer, true);
-      if (form == Verdict.reduce || form == Verdict.integer)
-        feedback = 'Принято · ${form.label}';
-    }
     if (r.auto) recognize(i);
     advance();
   }
@@ -531,7 +522,7 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
     if (r.mode == AnswerMode.paper) return button('Далее', () => submit());
     if (r.kind == Kind.compare || r.mode == AnswerMode.choice) {
       final options = r.kind == Kind.compare
-          ? ['<', '=', '>']
+          ? ['<', '>']
           : List<String>.from(r.tasks[r.id]['choices']);
       return Row(
         children: [
@@ -657,6 +648,10 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
                           equation(t, 20),
                           const Text('   =   '),
                           number(t['answer'], 20),
+                          if (mixedForm(t['answer']) case final mixed?) ...[
+                            const Text('   =   '),
+                            number(mixed, 20),
+                          ],
                         ],
                       ),
                     ),

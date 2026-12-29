@@ -4,7 +4,7 @@ import '../hundred/attempt.dart';
 enum Kind {
   reduce('Сокращение дробей'),
   add('Сложение и вычитание дробей'),
-  product('Умножение и деление двух дробей'),
+  product('Умножение и деление дробей'),
   compare('Сравнение дробей');
 
   const Kind(this.title);
@@ -42,8 +42,21 @@ enum Verdict {
 }
 
 // Preserve the submitted form until after the exact value check.
-Verdict check(String answer, String raw, bool reduction) {
-  if (answer == '<' || answer == '>' || answer == '=')
+String? mixedForm(String answer) {
+  final pair = answer.split('/');
+  if (pair.length != 2) return null;
+  final n = int.parse(pair.first), d = int.parse(pair.last);
+  if (n <= d || n % d == 0) return null;
+  return '${n ~/ d} ${n % d}/$d';
+}
+
+String normalizeReading(String s) => s
+    .trim()
+    .replaceAll(RegExp(r'[\s\u00a0\u202f]+'), ' ')
+    .replaceAll(RegExp(r' */ *'), '/');
+
+Verdict check(String answer, String raw) {
+  if (answer == '<' || answer == '>')
     return raw == answer ? Verdict.correct : Verdict.wrong;
   if (raw == '?') return Verdict.unknown;
   if (raw.endsWith('/')) return Verdict.missing;
@@ -58,7 +71,7 @@ Verdict check(String answer, String raw, bool reduction) {
   if (total * (target.length == 1 ? BigInt.one : target.last) !=
       target.first * d)
     return Verdict.wrong;
-  if (reduction && parts.length > 1) {
+  if (parts.length > 1) {
     if (d == BigInt.one) return Verdict.integer;
     if (n.gcd(d) != BigInt.one) return Verdict.reduce;
     if (parts.length == 3 && n >= d) return Verdict.mixed;
@@ -106,14 +119,11 @@ Iterable<Pair> candidates(Kind k, int level, String op) sync* {
       if (k == Kind.compare) {
         if (i > 0 && (a.n == b.n || a.d == b.d || multiple != (i == 1)))
           continue;
-        if (op != ['<', '=', '>'][cmp + 1]) continue;
+        if (cmp == 0 || op != (cmp < 0 ? '<' : '>')) continue;
       } else if (k == Kind.add) {
-        if (i == 0
-            ? a.d != b.d
-            : a.d == b.d ||
-                  multiple != (i == 1) ||
-                  a.d * b.d ~/ a.d.gcd(b.d) > 100)
-          continue;
+        if (a.n == b.n || a.d == b.d) continue;
+        if (i == 1 && !multiple) continue;
+        if (i == 2 && (multiple || a.d * b.d ~/ a.d.gcd(b.d) > 100)) continue;
         if (op == '+' ? cmp > 0 : cmp <= 0) continue;
       } else {
         if (op == '×' && cmp > 0) continue;
@@ -139,12 +149,13 @@ List<Json> generate(
           Kind.reduce => '',
           Kind.add => rng.nextBool() ? '+' : '−',
           Kind.product => rng.nextBool() ? '×' : '÷',
-          Kind.compare => const ['<', '<', '=', '>', '>'][rng.nextInt(5)],
+          Kind.compare => rng.nextBool() ? '<' : '>',
         };
     final pool = pools.putIfAbsent(
       op,
       () => candidates(kind, level, op).toList(),
     );
+    if (pool.isEmpty) throw ArgumentError('No valid tasks for $op');
     final index = rng.nextInt(pool.length);
     var (a, b) = pool[index];
     if (kind == Kind.add || kind == Kind.product) {

@@ -1,0 +1,50 @@
+name: Fraction Android regression
+on:
+  push:
+    branches: [feature/fractions-shell]
+    paths: ['lib/fractions/**', 'tool/fraction_android_check.dart', '.github/workflows/fraction-android-check.yml']
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          cache: true
+      - name: Build Android regression target
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter create --platforms=android --org dev.tunyaa.inkcheck --project-name brain_training --no-pub "$RUNNER_TEMP/platform_host"
+          cp -R "$RUNNER_TEMP/platform_host/android" .
+          python3 tool/install_ink.py
+          flutter build apk --debug --target-platform android-x64 -t tool/fraction_android_check.dart
+      - name: Check recognized mixed number on Android
+        run: |
+          set -eu
+          image="system-images;android-33;google_apis;x86_64"
+          sdkmanager "emulator" "$image"
+          echo no | avdmanager create avd -n fractions -k "$image" --force
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd fractions -no-window -gpu swiftshader_indirect -noaudio -no-snapshot -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -40 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb install -t build/app/outputs/flutter-apk/app-debug.apk
+          adb shell am start -n dev.tunyaa.inkcheck.brain_training/.MainActivity
+          for i in {1..45}; do
+            adb logcat -d -s flutter | grep FRACTION_ANDROID_PASS && exit 0
+            if adb logcat -d -s flutter | grep FRACTION_ANDROID_FAIL; then exit 1; fi
+            sleep 2
+          done
+          adb logcat -d -s flutter AndroidRuntime
+          exit 1
