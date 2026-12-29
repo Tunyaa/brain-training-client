@@ -48,6 +48,7 @@ public final class MainActivity extends FlutterActivity {
                         manager.download(model, new DownloadConditions.Builder().build())
                             .addOnCompleteListener(t -> reply.success(t.isSuccessful()));
                         break;
+                    case "decimal":
                     case "fraction":
                         if (reader == null) reader = DigitalInkRecognition.getClient(
                             DigitalInkRecognizerOptions.builder(model).build());
@@ -62,7 +63,9 @@ public final class MainActivity extends FlutterActivity {
                             if (!line.points.isEmpty()) lines.add(line);
                         }
                         fractions.execute(() -> {
-                            String value = Reader.read(lines, this::digits);
+                            String value = call.method.equals("decimal")
+                                ? Reader.decimal(lines, this::digits)
+                                : Reader.read(lines, this::digits);
                             runOnUiThread(() -> { if (channel != null) reply.success(value); });
                         });
                         break;

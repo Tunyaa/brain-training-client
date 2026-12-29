@@ -263,4 +263,13 @@ void main() {
     expect(find.text('Ур. 1 · 00:42'), findsOneWidget);
     expect(find.text('Ур. 2 · 00:30'), findsNothing);
   });
+  test('Every percentage exercise has independent statistics', () {
+    final shell = fixture([arithmetic]);
+    for (final data in shell.free.percentages.values) {
+      data.history.add(score(1, 34, free: true, count: 10).raw);
+    }
+    final h = readHistory(shell.daily, shell.free, shell.program, true);
+    expect(h.records.length, 5);
+    expect(h.solved, 50);
+  });
 }

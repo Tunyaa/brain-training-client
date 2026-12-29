@@ -1,3 +1,4 @@
+import '../percentages.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,7 @@ class _Settings extends State<FractionSettings> {
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
+    final percent = d.kind is Percent;
     final locked = !widget.free && d.draft != null;
     Widget section<T>(
       String title,
@@ -79,13 +81,13 @@ class _Settings extends State<FractionSettings> {
             if (widget.free)
               section(
                 'Количество заданий',
-                [5, 15, 30],
+                percent ? [5, 10, 20] : [5, 15, 30],
                 d.count,
                 (n) => '$n',
                 (n) => d.count = n,
               )
             else ...[
-              Text('15 заданий ежедневно', style: type(16)),
+              Text('${d.dailyCount} заданий ежедневно', style: type(16)),
               gap,
             ],
             section(
@@ -105,12 +107,35 @@ class _Settings extends State<FractionSettings> {
               )
             else
               const Text('Выберите знак   <   или   >'),
-            if (d.mode == AnswerMode.keyboard && d.kind != Kind.compare)
+            if (percent) ...[
+              Text(
+                [
+                  'Только целые числа',
+                  'До одного знака после запятой',
+                  'До двух знаков после запятой',
+                ][d.level - 1],
+              ),
+              Text(
+                'Если точная запись невозможна, допускается отклонение до ${[5, 3, 1][d.level - 1]}%.',
+              ),
+              if (d.level > 1)
+                const Text('Можно использовать точку или запятую.'),
+              if (d.kind == Percent.change)
+                const Text(
+                  'При уменьшении поставьте минус. При росте плюс необязателен.',
+                ),
+              if ((d.kind as Percent).unit.isNotEmpty)
+                const Text('Знак % добавляется автоматически.'),
+            ],
+            if (!percent &&
+                d.mode == AnswerMode.keyboard &&
+                d.kind != Kind.compare)
               const Text(
                 '«Цел.» или пробел отделяет целую часть. Нажмите / для перехода к знаменателю. Сократите дробь до конца и подтвердите ответ клавишей Enter или ✓.',
               ),
-            if (d.mode == AnswerMode.recognition ||
-                d.mode == AnswerMode.handwriting)
+            if (!percent &&
+                (d.mode == AnswerMode.recognition ||
+                    d.mode == AnswerMode.handwriting))
               const Text(
                 'Пишите число целиком. Сокращайте дробь до конца. Проведите дробную черту отдельным штрихом. Оставляйте небольшой зазор между цифрами.',
               ),
@@ -161,16 +186,18 @@ Widget number(String value, double size) {
   );
 }
 
-Widget equation(Json t, double size) => Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    number(t['left'], size),
-    if (t['right'] != null) ...[
-      Text('  ${t["op"]}  ', style: type(size)),
-      number(t['right'], size),
-    ],
-  ],
-);
+Widget equation(Json t, double size) => t['prompt'] != null
+    ? Text(t['prompt'], style: type(size))
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          number(t['left'], size),
+          if (t['right'] != null) ...[
+            Text('  ${t["op"]}  ', style: type(size)),
+            number(t['right'], size),
+          ],
+        ],
+      );
 
 class FractionPage extends StatefulWidget {
   const FractionPage(this.data, this.session, {super.key});
@@ -182,6 +209,8 @@ class FractionPage extends StatefulWidget {
 
 class _Page extends State<FractionPage> with WidgetsBindingObserver {
   late final Run r;
+  bool get percent => r.kind is Percent;
+  String get unit => percent ? (r.kind as Percent).unit : '';
   Session get session => widget.session;
   final watch = Stopwatch();
   final focus = FocusNode();
@@ -329,7 +358,10 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
     try {
       text =
           await InkReader.channel
-              .invokeMethod<String>('fraction', r.tasks[i]['ink'])
+              .invokeMethod<String>(
+                percent ? 'decimal' : 'fraction',
+                r.tasks[i]['ink'],
+              )
               .timeout(const Duration(seconds: 50)) ??
           '?';
     } catch (_) {}
@@ -404,6 +436,22 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
     var s = r.raw;
     if (key == '⌫') {
       if (s.isNotEmpty) s = s.substring(0, s.length - 1);
+    } else if (percent) {
+      if ((key == '−' || key == '-' || key == '+') &&
+          r.kind == Percent.change) {
+        final sign = key == '+' ? '+' : '−';
+        final digits = s.replaceFirst(RegExp(r'^[+−]'), '');
+        s = s.startsWith(sign) ? digits : '$sign$digits';
+      } else if ((key == ',' || key == '.') &&
+          r.level > 1 &&
+          !s.contains(',')) {
+        if (s.isEmpty || s == '−' || s == '+') s += '0';
+        s += ',';
+      } else if (RegExp(r'^[0-9]$').hasMatch(key) && s.length < 12) {
+        s += key;
+      } else {
+        return;
+      }
     } else if (key == 'Цел.') {
       if (!RegExp(r'^[0-9]+$').hasMatch(s)) return;
       s += ' ';
@@ -437,7 +485,9 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
       input('Цел.');
     else if (key == LogicalKeyboardKey.backspace)
       input('⌫');
-    else if (RegExp(r'^[0-9/]$').hasMatch(e.character ?? ''))
+    else if (RegExp(
+      percent ? r'^[0-9.,+−-]$' : r'^[0-9/]$',
+    ).hasMatch(e.character ?? ''))
       input(e.character!);
     else
       return KeyEventResult.ignored;
@@ -512,13 +562,20 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
 
   Widget controls() {
     if (r.written)
-      return WritingPad.fraction(r.ink, (key) {
-        if (key == 'next') {
-          submit();
-        } else {
-          persist();
-        }
-      }, key: ValueKey((r.round, r.pos)));
+      return Row(
+        children: [
+          Expanded(
+            child: WritingPad.fraction(r.ink, (key) {
+              if (key == 'next') {
+                submit();
+              } else {
+                persist();
+              }
+            }, key: ValueKey((r.round, r.pos))),
+          ),
+          if (unit.isNotEmpty) Text(unit, style: type(24)),
+        ],
+      );
     if (r.mode == AnswerMode.paper) return button('Далее', () => submit());
     if (r.kind == Kind.compare || r.mode == AnswerMode.choice) {
       final options = r.kind == Kind.compare
@@ -539,7 +596,7 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: number(option, 25),
+                      child: number('$option$unit', 25),
                     ),
                   ),
                 ),
@@ -552,7 +609,10 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
       children: [
         Expanded(
           child: Center(
-            child: FittedBox(fit: BoxFit.scaleDown, child: number(r.raw, 24)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: number(r.raw.isEmpty ? '□$unit' : '${r.raw}$unit', 24),
+            ),
           ),
         ),
         if (hint.isNotEmpty)
@@ -560,12 +620,20 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
             fit: BoxFit.scaleDown,
             child: Text(hint, style: type(15, red)),
           ),
-        for (final row in [
-          ['1', '2', '3', '⌫'],
-          ['4', '5', '6', 'Цел.'],
-          ['7', '8', '9', '/'],
-          ['0', '✓'],
-        ])
+        for (final row
+            in percent
+                ? [
+                    ['1', '2', '3', '⌫'],
+                    ['4', '5', '6', if (r.kind == Percent.change) '−'],
+                    ['7', '8', '9', if (r.kind == Percent.change) '+'],
+                    ['0', if (r.level > 1) ',', '✓'],
+                  ]
+                : [
+                    ['1', '2', '3', '⌫'],
+                    ['4', '5', '6', 'Цел.'],
+                    ['7', '8', '9', '/'],
+                    ['0', '✓'],
+                  ])
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -645,12 +713,17 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
                       fit: BoxFit.scaleDown,
                       child: Row(
                         children: [
-                          equation(t, 20),
-                          const Text('   =   '),
-                          number(t['answer'], 20),
-                          if (mixedForm(t['answer']) case final mixed?) ...[
+                          if (percent)
+                            Text(t['solution'], style: type(20))
+                          else
+                            equation(t, 20),
+                          if (!percent) ...[
                             const Text('   =   '),
-                            number(mixed, 20),
+                            number(t['answer'], 20),
+                            if (mixedForm(t['answer']) case final mixed?) ...[
+                              const Text('   =   '),
+                              number(mixed, 20),
+                            ],
                           ],
                         ],
                       ),
@@ -658,6 +731,8 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+              if (t['range'] != null)
+                Text(t['range'], style: type(16), textAlign: TextAlign.center),
               if (r.written)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -673,7 +748,7 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: number(t['read'], 20),
+                          child: number('${t["read"]}$unit', 20),
                         ),
                       ),
                   ],

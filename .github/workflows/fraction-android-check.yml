@@ -21,6 +21,35 @@ jobs:
         with:
           flutter-version: '3.35.7'
           cache: true
+      - name: Prepare Android emulator
+        run: |
+          set -eu
+          sdk_bin=$(dirname "$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)")
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image="system-images;android-33;google_apis;x86_64"
+          sdkmanager "emulator" "$image"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n fractions -k "$image" -d pixel --force
+          if [[ ! -f "$ANDROID_AVD_HOME/fractions.ini" ]]; then
+            ini=$(find "$HOME" -name fractions.ini -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx fractions
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -avd fractions -no-window -gpu swiftshader -no-audio -no-snapshot -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -40 "$RUNNER_TEMP/emulator.log"' ERR
+          pid=$!
+          sleep 6
+          kill -0 "$pid"
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
       - name: Build Android regression target
         run: |
           flutter pub get --enforce-lockfile
@@ -31,14 +60,7 @@ jobs:
       - name: Check recognized mixed number on Android
         run: |
           set -eu
-          image="system-images;android-33;google_apis;x86_64"
-          sdkmanager "emulator" "$image"
-          echo no | avdmanager create avd -n fractions -k "$image" --force
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd fractions -no-window -gpu swiftshader_indirect -noaudio -no-snapshot -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'tail -40 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
-          timeout 180 adb wait-for-device
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          trap 'adb emu kill || true' EXIT
           adb install -t build/app/outputs/flutter-apk/app-debug.apk
           adb shell am start -n dev.tunyaa.inkcheck.brain_training/.MainActivity
           for i in {1..45}; do

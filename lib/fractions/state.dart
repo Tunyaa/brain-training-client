@@ -1,3 +1,4 @@
+import '../percentages.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:sqflite/sqflite.dart';
@@ -7,8 +8,10 @@ import 'math.dart';
 class FractionData {
   FractionData(this.db, this.kind);
   final Database db;
-  final Kind kind;
-  int level = 1, count = 15;
+  final ExerciseKind kind;
+  int get dailyCount => kind is Percent ? 10 : 15;
+  int level = 1;
+  late int count = dailyCount;
   AnswerMode mode = AnswerMode.keyboard;
   DisplayMode display = DisplayMode.single;
   Run? draft;
@@ -61,7 +64,7 @@ class FractionData {
     final r = Run(
       kind,
       level,
-      date == null ? count : 15,
+      date == null ? count : dailyCount,
       kind == Kind.compare ? AnswerMode.keyboard : mode,
       display,
       date,
@@ -85,9 +88,11 @@ class Run {
     this.date, {
     Random? random,
   }) : start = DateTime.now().toIso8601String(),
-       tasks = generate(kind, level, count, random ?? Random()),
+       tasks = kind is Percent
+           ? generatePercent(kind, level, count, random ?? Random())
+           : generate(kind as Kind, level, count, random ?? Random()),
        ids = List.generate(count, (i) => i);
-  final Kind kind;
+  final ExerciseKind kind;
   final int level;
   final AnswerMode mode;
   final DisplayMode display;
@@ -108,7 +113,20 @@ class Run {
       auto &&
       ids.any((i) => tasks[i]['ink'] != null && tasks[i]['read'] == null);
   int get id => ids[pos];
-  Verdict verdict(int i, String raw) => check(tasks[i]['answer'], raw);
+  Verdict verdict(int i, String raw) {
+    final t = tasks[i];
+    if (kind case final Percent k) {
+      if (raw == '?') return Verdict.unknown;
+      return solvePercent(
+        k,
+        level,
+        t['a'],
+        t['b'],
+      )!.check(raw, signed: k == Percent.change);
+    }
+    return check(t['answer'], raw);
+  }
+
   Verdict submit(String input) {
     final t = tasks[id];
     var v = Verdict.correct;
@@ -128,7 +146,9 @@ class Run {
 
   void recognize(int i, String text) {
     if (tasks[i]['read'] != null) return;
-    text = normalizeReading(text);
+    text = kind is Percent
+        ? normalizeDecimal(text).replaceAll('-', '−')
+        : normalizeReading(text);
     final v = verdict(i, text);
     tasks[i].addAll({
       'read': text,
@@ -226,7 +246,12 @@ class Run {
           .skip(pos)
           .where((i) => tasks[i]['answer'] == '=')
           .toList();
-      final replacements = generate(kind, level, pending.length, Random());
+      final replacements = generate(
+        Kind.compare,
+        level,
+        pending.length,
+        Random(),
+      );
       for (int j = 0; j < pending.length; j++) {
         tasks[pending[j]] = replacements[j];
       }

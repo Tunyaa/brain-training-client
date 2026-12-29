@@ -1,6 +1,6 @@
 # MindKata
 
-Android · 0.1.0-alpha.31 · [Статистика и графики / Statistics and charts](STATISTICS.md) · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
+Android · 0.1.0-alpha.32 · [Статистика и графики / Statistics and charts](STATISTICS.md) · [Оболочка и подключение упражнений / Shell and exercise integration](SHELL.md)
 
 На главном экране название MindKata расположено по центру над клёном. Знак D4 с чёрным бонсаем и красным солнцем используется для ярлыка Android.
 

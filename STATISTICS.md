@@ -2,7 +2,7 @@
 
 ## Русский
 
-Сборка alpha.31 основана на alpha.30. Требования взяты из ТЗ 08 для версии 1.50 и разделов 8 и 9 спецификации 1.62. Подключены все восемь упражнений каталога этой ветки. Зашифрованная арифметика, проценты и контрольные тесты в этой ветке пока отсутствуют.
+Сборка alpha.32 объединяет статистику с упражнениями на проценты из alpha.31. Требования взяты из ТЗ 08 для версии 1.50 и разделов 8 и 9 спецификации 1.62. Подключены все тринадцать упражнений каталога этой ветки. Зашифрованная арифметика и контрольные тесты в этой ветке пока отсутствуют.
 
 В «Статистике» выберите режим. Сводка охватывает всю историю. Календарь открывает результаты дня. В режиме «Год» доступны двенадцать месяцев и переключение между временем и числом примеров. Чтобы открыть график за последние 30 дней, раскройте категорию и выберите упражнение. При переходе из календаря сразу выделяется нужная попытка. Стрелки помогают рассмотреть близкие точки. Золотом отмечены первые и улучшенные безошибочные рекорды. Самая быстрая попытка периода может содержать ошибки.
 
@@ -12,7 +12,7 @@
 
 ## English
 
-Alpha.31 builds on alpha.30 and follows task 08 for version 1.50 and sections 8 and 9 of specification 1.62. All eight exercises in this branch participate. Coded arithmetic, percentages and control tests are absent from this branch.
+Alpha.32 integrates percentages from alpha.31 and follows task 08 for version 1.50 and sections 8 and 9 of specification 1.62. All thirteen exercises in this branch participate. Coded arithmetic and control tests are absent from this branch.
 
 Select daily or free practice for lifetime totals. Open a day from the month or rolling twelve-month heatmap, or expand a category to see the last 30 days at the latest level and volume. Calendar links select the exact attempt. Arrows step through dense points. Gold marks first and improved flawless records. The fastest time in a period includes attempts with errors.
 
