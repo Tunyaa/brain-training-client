@@ -358,7 +358,7 @@ class _Page extends State<FractionPage> with WidgetsBindingObserver {
 
   Future<void> finish() async {
     setState(() => closing = true);
-    final result = r.result;
+    final result = r.result..['finished'] = DateTime.now().toIso8601String();
     try {
       await widget.data.save(result: result);
     } catch (_) {

@@ -1,3 +1,5 @@
+import 'statistics_page.dart';
+import 'statistics.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'editor.dart';
@@ -6,7 +8,7 @@ import 'hundred/attempt.dart';
 import 'program.dart';
 import 'session.dart';
 import 'storage.dart';
-import 'views.dart';
+import 'views.dart' hide History;
 
 const dailyTitle = 'Ежедневная тренировка', freeTitle = 'Свободная тренировка';
 const cream = Color(0xfffffaf2), sage = Color(0xff345b1c);
@@ -132,7 +134,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   LocalData get daily => shell.daily;
   LocalData get free => shell.free;
   Section page = Section.home;
-  bool launching = false, freeStats = false;
+  bool launching = false;
   String? single;
   Json? last;
   Timer? midnight;
@@ -318,7 +320,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 child: switch (page) {
                   Section.daily => program(),
                   Section.free => practiceCatalog(),
-                  Section.stats => stats(),
+                  Section.stats => StatisticsPage(
+                    daily,
+                    free,
+                    p,
+                    key: ValueKey(p.date),
+                  ),
                   Section.summary => summary(),
                   _ => home(),
                 },
@@ -405,7 +412,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     child: TextButton(
                       onPressed: () {
                         if (name == 'Статистика') {
-                          freeStats = false;
                           go(Section.stats);
                         } else {
                           later(name, icon);
@@ -536,6 +542,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   );
   Widget summary() {
     final rows = single == null ? results : [last!];
+    final stats = readHistory(daily, free, p, single != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -555,7 +562,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           child: ListView(
             children: [
               for (var i = 0; i < rows.length; i++)
-                detail(single ?? ids[i], rows[i], expanded: single != null),
+                detail(
+                  single ?? ids[i],
+                  rows[i],
+                  stats,
+                  expanded: single != null,
+                ),
             ],
           ),
         ),
@@ -567,7 +579,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         ),
         TextButton(
           onPressed: () {
-            freeStats = false;
             go(single == null ? Section.stats : Section.free);
           },
           child: Text(single == null ? 'Статистика' : 'К списку упражнений'),
@@ -576,20 +587,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
-  Widget detail(
-    String id,
-    Json r, {
-    bool historical = false,
-    bool expanded = false,
-  }) {
+  Widget detail(String id, Json r, History stats, {bool expanded = false}) {
     final e = exercises[id]!;
+    final score = Score(id, r, offset: e.levelOffset);
     return ExpansionTile(
       initiallyExpanded: expanded,
       tilePadding: EdgeInsets.zero,
       title: Text(e.title, style: type(17)),
-      subtitle: historical
-          ? Text(r['start'].substring(0, 16).replaceAll('T', ' '))
-          : null,
+
       trailing: Text(clock(r['elapsed']), style: type(17, sage)),
       children: [
         line('Уровень', '${r["level"] + e.levelOffset}'),
@@ -605,73 +610,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           ),
         if (r['accuracy'] != null)
           line('Точность первого прохода', '${r["accuracy"]}%'),
-        if (r['previous'] != null) line('Прежний рекорд', clock(r['previous'])),
+        Text(stats.impact(score)),
         small,
-      ],
-    );
-  }
-
-  Widget stats() {
-    final rows = <(String, Json)>[];
-    for (final MapEntry(key: id, value: e) in exercises.entries) {
-      for (final r in [
-        ...e.history(daily),
-        if (freeStats) ...e.history(free),
-      ]) {
-        if (practice(r) == freeStats) rows.add((id, r));
-      }
-    }
-    rows.sort((a, b) => b.$2['start'].compareTo(a.$2['start']));
-    final best = <String, int>{};
-    for (final (id, r) in rows) {
-      if (r['errors'] != 0) continue;
-      final e = exercises[id]!;
-      final name =
-          '${r["count"] == null
-              ? e.title
-              : id == price || id.startsWith('fraction-')
-              ? "${e.title} · ${r["count"]} заданий"
-              : id == 'best-buy'
-              ? "${e.title} · ${r["count"]} сравнений"
-              : "${r["count"]} примеров"} · ур. ${r["level"] + e.levelOffset}';
-      if (!best.containsKey(name) || best[name]! > r['elapsed'])
-        best[name] = r['elapsed'];
-    }
-    return Column(
-      children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Ежедневные')),
-            ButtonSegment(value: true, label: Text('Свободные')),
-          ],
-          selected: {freeStats},
-          onSelectionChanged: (v) => setState(() => freeStats = v.single),
-        ),
-        gap,
-        Expanded(
-          child: ListView.builder(
-            key: ValueKey(freeStats),
-            itemCount: rows.length + 1,
-            itemBuilder: (_, i) {
-              if (i == 0)
-                return Column(
-                  children: [
-                    if (rows.isEmpty) const Text('Пока нет результатов'),
-                    if (best.isNotEmpty)
-                      ExpansionTile(
-                        title: const Text('Рекорды'),
-                        children: [
-                          for (final b in best.entries)
-                            line(b.key, clock(b.value)),
-                        ],
-                      ),
-                  ],
-                );
-              final (id, r) = rows[i - 1];
-              return detail(id, r, historical: true);
-            },
-          ),
-        ),
       ],
     );
   }

@@ -31,9 +31,9 @@ jobs:
           cp -R "$RUNNER_TEMP/platform_host/android" .
           python3 tool/install_ink.py
           java -Djava.awt.headless=true tool/LauncherIcons.java android/app/src/main/res
-          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 30"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.fractions30.brain_training"/' android/app/build.gradle.kts
-          grep -Fq 'applicationId = "dev.tunyaa.fractions30.brain_training"' android/app/build.gradle.kts
+          sed -i 's/android:label="MindKata · 8"/android:label="MindKata · 31"/;s/android:name="\.MainActivity"/android:name="dev.tunyaa.inkcheck.brain_training.MainActivity"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "dev.tunyaa.inkcheck.brain_training"/applicationId = "dev.tunyaa.statistics31.brain_training"/' android/app/build.gradle.kts
+          grep -Fq 'applicationId = "dev.tunyaa.statistics31.brain_training"' android/app/build.gradle.kts
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk brain-training.apk
       - name: Verify APK before upload
@@ -48,7 +48,7 @@ jobs:
           [[ -n "$package" && "$version" == *+* ]]
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='$package' versionCode='${version#*+}' versionName='${version%+*}'" "$RUNNER_TEMP/badging.txt"
-          grep -F "application-label:'MindKata · 30'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'MindKata · 31'" "$RUNNER_TEMP/badging.txt"
           "$tools/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -F 'drawable/mindkata_d4' "$RUNNER_TEMP/resources.txt"
           grep '^launchable-activity:' "$RUNNER_TEMP/badging.txt"
@@ -89,5 +89,5 @@ jobs:
             fi
           fi
           gh release create "$tag" brain-training.apk brain-training.apk.sha256 --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "MindKata · Дроби · $tag" \
-            --notes "Дроби 1.54. Новые условия сложения и вычитания, только < и >, обязательное сокращение без штрафа, смешанные числа при сверке. Отдельная установка, сохраните alpha.29 с её данными. Separate preview with updated fraction rules. Keep alpha.29 for its history and settings."
+            --target "$GITHUB_SHA" --prerelease --title "MindKata · Статистика · $tag" \
+            --notes "Статистика и графики. Отдельная установка, сохраните предыдущие сборки с их историей. Statistics and charts. Separate installation, keep previous builds for their history."

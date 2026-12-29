@@ -164,7 +164,7 @@ class _SearchPageState extends State<SearchPage> with WidgetsBindingObserver {
     if (!a.tap(i, ms)) return;
     if (a.done) {
       stop();
-      result = a.summary;
+      result = a.summary..['finished'] = DateTime.now().toIso8601String();
       if (widget.session?.date != null) {
         result!['program'] = widget.session!.date;
         result!['free'] = false;

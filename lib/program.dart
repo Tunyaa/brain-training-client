@@ -76,6 +76,17 @@ class Program {
   int shown = 0;
   bool get started => order != null;
 
+  final plans = <String, List<String>>{};
+  bool yearly = false;
+
+  Future<void> setYearly(bool value) async {
+    await db.insert('stats_preferences', {
+      'id': 1,
+      'yearly': value ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    yearly = value;
+  }
+
   Future<void> load(DateTime now, {List<String> legacy = const []}) async {
     await db.execute(
       'CREATE TABLE IF NOT EXISTS shell (id INTEGER PRIMARY KEY, data TEXT NOT NULL)',
@@ -84,6 +95,25 @@ class Program {
     final Json j = rows.isEmpty
         ? {}
         : jsonDecode(rows.single['data'] as String);
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS daily_plans (date TEXT PRIMARY KEY, ids TEXT NOT NULL)',
+    );
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS stats_preferences (id INTEGER PRIMARY KEY, yearly INTEGER NOT NULL)',
+    );
+    yearly = (await db.query('stats_preferences')).firstOrNull?['yearly'] == 1;
+    // Archive the last pre-upgrade assignment before rolling over the shell.
+    if (j['order'] != null) {
+      await db.insert('daily_plans', {
+        'date': j['date'],
+        'ids': jsonEncode(j['order']),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    for (final row in await db.query('daily_plans')) {
+      plans[row['date'] as String] = List<String>.from(
+        jsonDecode(row['ids'] as String),
+      );
+    }
     date = day(now);
     custom = (j['custom'] as List?)?.cast<String>();
     final same = j['date'] == date;
@@ -110,7 +140,9 @@ class Program {
   }
 
   Future<void> save() async {
-    await db.insert('shell', {
+    final assigned = order;
+    final key = date;
+    final row = {
       'id': 1,
       'data': jsonEncode({
         'date': date,
@@ -119,6 +151,20 @@ class Program {
         'order': order,
         'shown': shown,
       }),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    };
+    await db.transaction((tx) async {
+      await tx.insert(
+        'shell',
+        row,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (assigned != null) {
+        await tx.insert('daily_plans', {
+          'date': key,
+          'ids': jsonEncode(assigned),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+    if (assigned != null) plans[key] = assigned;
   }
 }
